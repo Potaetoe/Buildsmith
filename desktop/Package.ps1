@@ -47,7 +47,7 @@ foreach ($part in 'runtime','desktop\sdk','lib','public') {
 try {
     $app = @(
         'Buildsmith.exe','server.mjs','package.json','README.md',
-        'lib\agent.mjs','lib\codex-install.mjs','lib\search-runner.mjs','lib\search-events.mjs','lib\source-links.mjs',
+        'lib\agent.mjs','lib\codex-install.mjs','lib\search-runner.mjs','lib\search-budget.mjs','lib\search-events.mjs','lib\source-links.mjs',
         'lib\research.mjs','lib\research-fields.mjs','lib\research-job.mjs','lib\research-report.mjs',
         'lib\news.mjs','lib\news-job.mjs','lib\news-schema.mjs','lib\news-report.mjs','lib\patch-index.mjs',
         'lib\preferences.mjs','lib\experiments.mjs','lib\workspace.mjs','lib\library-store.mjs','lib\starter.json','lib\commands.mjs',

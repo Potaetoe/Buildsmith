@@ -82,6 +82,10 @@ The installed app checks only the latest stable release in that repository. It a
 The pre-release Windows job verifies a per-user upgrade, removal of obsolete files, downgrade rejection and preservation of a synthetic library, backup, planner and filter through uninstall. After a new stable release, a separate hosted Windows job installs the previous public MSI, runs its bundled updater against GitHub, checks its installation signal and uses silent Windows Installer for the upgrade. This delivery check runs after publication. It cannot verify interactive prompts or game imports. To repeat it on a fresh hosted runner, run `desktop\Test-Installed.ps1 -LiveUpgrade -PreviousVersion 0.6.0` from the newer release checkout with Node 24 available.
 
 
+## Search controls
+
+`search-budget.mjs` holds guided limits. `search-events.mjs` reads incremental CLI events and `search-runner.mjs` applies limits to one process. The progress count uses unique completed events. A start above the limit interrupts the process before storing a report. Tests cover split events, duplicate IDs, excess starts and preservation of fresh citation boundaries. Discovery history holds small source excerpts scoped to one setup. Reuse never adds URLs to the new CLI trace.
+
 ## Research and PoB2
 
 Each guided action uses one CLI session. Validate candidate sources before dispatching up to three individual trials plus any passive comparison. The ranking module compares each trial against its own baseline and keeps unsupported results out of the ranking. Changing the per-build priority reuses saved results. New active gems run in an isolated socket group to measure mana cost. Trigger timing and boss effects need an in-game check.

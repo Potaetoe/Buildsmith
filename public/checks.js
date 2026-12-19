@@ -10,8 +10,8 @@ function trackProgress(signal,api,counter) {
     const seconds=Math.floor((Date.now()-started)/1000)+'s';
     pending=true;
     try {
-      const {count,channels}=await api('news-progress',undefined,signal);
-      if(!signal.aborted)target.textContent=[seconds,count+' searches',...channels].join(' · ');
+      const {count,channels,limit}=await api('news-progress',undefined,signal);
+      if(!signal.aborted)target.textContent=[seconds,count+(limit?' of '+limit:'')+' searches',...channels].join(' · ');
     } catch {
       if(!signal.aborted)target.textContent=seconds;
     } finally {
@@ -40,8 +40,8 @@ export function createChecks({api,act,counter,show,render,notify,settings,keepDr
     let timer;
     try {
       show(mode);
+      if(mode==='news'||characterReview)timer=trackProgress(ctrl.signal,api,counter);
       if(mode==='news'){
-        timer=trackProgress(ctrl.signal,api,counter);
         await act('news',{mode:newsMode,confirmCloud:true},ctrl.signal);
       }else{
         const result=await act('research',{confirmCloud:true,characterReview,keepDraft:keepDraft(),settings:settings()},ctrl.signal);

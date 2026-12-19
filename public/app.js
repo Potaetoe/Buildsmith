@@ -67,7 +67,7 @@ function planSummary(b,compact=false){
    (section!=='tree'?btn('planner','Preview .build','export'):'');
  if(compact&&!canApply&&!hasUpdate&&!receipt)return '';
  return `<section class="plan-summary ${compact?'compact':''}">
- <div class="flex plan-label">${icon('tree')}<h3>${preview?'Proposed passives':changes.length?'Your plan changed':'Passive plan'}</h3>${b.treePlan?.date?`<small>${esc(date(b.treePlan.date))}</small>`:''}</div>
+ <div class="flex plan-label">${icon('tree')}<h3>${preview?'Proposed passives':changes.length?'Last saved passive changes':'Passive plan'}</h3>${b.treePlan?.date?`<small>${esc(date(b.treePlan.date))}</small>`:''}</div>
  <p role="status">${esc(title)}</p>
  ${details.length?`<details class="picks"><summary>${esc(details.map(p=>p.name||'Passive').join(' · '))}</summary>${details.map(p=>`<div><b>${esc(p.name||'Passive')} · #${esc(p.id)}</b><span>${esc(p.reason)}</span></div>`).join('')}</details>`:''}
  ${keepDraft()?'<p class="character-warning">Save or discard your tree edits before changing the saved plan.</p>':''}
@@ -139,7 +139,7 @@ function overview(b){
  const block=(key,ic,html,cls='')=>`<section class="build-block ${cls}"><div class="block-head">${icon(ic)}<h3>${fields[key]}</h3>
  ${btn('edit','','edit','ghost tiny',key,'Edit '+fields[key].toLowerCase())}</div>${html||btn('edit','Add '+fields[key].toLowerCase(),'plus','plain muted',key)}</section>`;
  const split=b.rotation.split(/\s*(?:→|->|›)\s*/);
- const rotation=split.length>1 && split.length<9?`<div class="sequence">${split.map((s,i)=>`<span><em>${i+1}</em>${esc(s)}</span>`).join(icon('arrow',15))}</div>`:esc(b.rotation);
+ const rotation=split.length>1 && split.length<9?`<div class="sequence">${split.map((s,i)=>`<span><em>${i+1}</em>${esc(s)}</span>`).join(icon('arrow',15))}</div>`:esc(b.rotation).replace(/\s+(?=Boss(?:es)?:)/gi,'<br><br>');
  const paragraph=key=>{
    if(!b[key])return '';
    if(key==='gear'&&b.character)return b.gear.split('\n').map(line=>{
@@ -150,10 +150,10 @@ function overview(b){
    return `<div class="preserve">${esc(b[key])}</div>`;
  };
  const edited=b.character&&['level','className','skills','gear','passives'].some(k=>(b.character.fields[k]||'')!==(b[k]||''));
- return setupCard(b)+heading('Build overview',tools+btn('setup','My goal','target'))+coach(b,b.preferences?.coachFocus)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy,prefs())+`<div class="overview">
+ return setupCard(b)+heading('What would you like to check?',tools+(b.news||b.research?btn('tab','Saved results','hist','','discoveries'):'')+(b.setupComplete?btn('setup','My goal','target'):''))+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy,prefs())+coach(b,b.preferences?.coachFocus)+`<div class="overview">
+ ${block('goal','target',paragraph('goal'),'goal')}
+ ${block('rotation','flow',rotation)}
  ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
- ${block('goal','target',paragraph('goal'),'wide goal')}
- ${block('rotation','flow',rotation,'wide')}
  ${block('skills','bolt',b.skills&&`<ul class="lines">${b.skills.split('\n').filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`)}
  ${block('gear','shield',paragraph('gear'))}
  ${block('passives','tree',paragraph('passives'))}
@@ -488,6 +488,14 @@ async function action(a,v) {
     if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
     const result=await act(a==='apply-picks'?'applyTreePicks':'undoTreePicks',{settings:exportSettings(b.id)});
     render();notify(result.planUpdate.message);break;
+  }
+  case 'view-idea':{
+    const idea=document.querySelectorAll('.canvas article.idea')[Number(v)];
+    if(!idea)break;
+    for(let parent=idea.closest('details');parent;parent=parent.parentElement.closest('details'))parent.open=true;
+    idea.focus({preventScroll:true});
+    idea.scrollIntoView({block:'center'});
+    break;
   }
   case 'explore-news':
     await checks.news(v);break;

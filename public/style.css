@@ -90,7 +90,7 @@ input[type=checkbox]{accent-color:var(--gold);margin:0;padding:0;width:var(--lg)
 .storage{padding:var(--lg) var(--xl);border-top:1px solid var(--border);color:var(--muted);font-size:var(--label)}
 .storage svg{color:var(--mint)}
 main{overflow-y:auto;min-width:0;min-height:0;scrollbar-gutter:stable;container-type:inline-size}
-.banner{isolation:isolate;display:flex;gap:var(--lg);align-items:center;justify-content:space-between;min-height:132px;position:relative;overflow:hidden;background:var(--dark);padding:var(--xl) var(--gutter);border-bottom:1px solid var(--border)}
+.banner{isolation:isolate;display:flex;gap:var(--lg);align-items:center;justify-content:space-between;min-height:112px;position:relative;overflow:hidden;background:var(--dark);padding:var(--xl) var(--gutter);border-bottom:1px solid var(--border)}
 .banner:before{content:"";position:absolute;right:140px;height:100%;max-height:180px;width:50%;max-width:360px;z-index:-1;background:url(ridge.svg) right center/auto 100% no-repeat;mask-image:linear-gradient(90deg,transparent,black 55%,black 71%,transparent)}
 .intro{min-width:0;max-width:75%;text-shadow:0 1px 8px var(--bg)}
 .intro .caption{color:var(--gold);margin-bottom:var(--xs);display:block}
@@ -110,9 +110,20 @@ main{overflow-y:auto;min-width:0;min-height:0;scrollbar-gutter:stable;container-
 .section-head>.hint{margin-top:var(--sm)}
 .overview,.filter-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space)}
 .guided-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--space)}
-.guided-actions>div{min-width:0}
+.guided{margin-bottom:var(--xl)}
+.guided-actions>div{min-width:0;background:var(--panel);padding:var(--lg);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column}
+.guided-actions button{font-size:var(--subtitle);min-height:44px}
+.guided-actions small{margin-top:auto;padding-top:var(--sm);color:var(--muted)}
+.guided>details,.guided>.hint{display:inline-block;margin:var(--md) var(--md) 0 0;font-size:var(--label)}
+.guided>details[open]{display:block}
+.guided>details p{max-width:75ch}
+.idea-jumps{display:grid;justify-items:start}
+.idea-jumps button{height:auto;text-align:left;white-space:normal;color:var(--gold);padding:var(--xs)}
+.report [role=status] h3{font-size:var(--title);margin-top:var(--md)}
+.report>.preserve,.report>.hint{max-width:78ch}
+@container (max-width:840px){.guided-actions{grid-template-columns:1fr}.guided-actions>div{padding:var(--md)}}
 .guided .guided-actions p{margin:var(--sm) 0 0}
-.guided>.hint{border-top:1px solid var(--border);padding-top:var(--md)}
+
 .build-block,.ref,.plan-summary,.pt-layout,.roster-guide,.roster-preview,.empty,.proposal{min-width:0;padding:var(--space);background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);color:var(--body);overflow-wrap:anywhere}
 .ref,.plan-summary{margin:0 0 var(--space)}
 .overview .plan-summary{margin:0}

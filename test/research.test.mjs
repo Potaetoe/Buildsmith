@@ -33,7 +33,7 @@ function cli(t,output=events(),code=0){
   const stat=fs.statSync;
   t.mock.method(fs,'statSync',(path,opt)=>/codex(\.exe)?$/i.test(String(path))?{isFile:()=>true}:stat(path,opt));
   t.mock.method(childProcess,'spawn',(exe,args,opts)=>{
-    const c=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()});
+    const c=Object.assign(new EventEmitter(),{kill:()=>true,stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()});
     let data='';
     c.stdin.setEncoding('utf8').on('data',part=>data+=part).on('end',()=>{
       calls.push({args,opts,data,format:JSON.parse(fs.readFileSync(join(opts.cwd,'reply.json')))});
@@ -347,3 +347,28 @@ test('filter HTTP routes use the stored build, ignore posted content, never over
   }finally{await new Promise(done=>server.close(done))}
 });
 
+
+test('a guided run stops on the first excess start, even before the page completes',async t=>{
+  const lines=[];
+  for(let i=0;i<7;i++){
+    const item={id:String(i),type:'web_search'};
+    lines.push(JSON.stringify({type:'item.started',item}));
+    if(i<6)lines.push(JSON.stringify({type:'item.completed',item}));
+  }
+  const calls=cli(t,lines.join('\n')+'\n');
+  let count=0;
+  await assert.rejects(runSearch(researchJob({build:{}}),new AbortController().signal,
+    (_,n)=>count=n,'impact'),/6-search limit/);
+  assert.equal(count,6);
+  assert.equal(calls.length,1);
+});
+
+test('recent notes go into one prompt without granting a fresh citation',async t=>{
+  const notes=[{link:'https://poe2db.tw/us/test-note',summary:'Check the requirements.'}];
+  const calls=cli(t);
+  const trace=await runSearch(researchJob({build:{}}),new AbortController().signal,undefined,'review',notes);
+  assert.deepEqual(trace.usage,{limit:10,provided:1});
+  assert.equal(trace.urls.has(notes[0].link),false);
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].data.includes(JSON.stringify(notes)));
+});

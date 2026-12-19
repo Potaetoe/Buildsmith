@@ -107,8 +107,8 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(researching) busy=true;
       try {
         const context={};
+        if(researching)context.progress=value=>{newsProgress=value};
         if(data.op==='news'){
-          context.progress=value=>{newsProgress=value};
           context.indexRequest=fetch;
         }
         const editPicks=['applyTreePicks','undoTreePicks','applyIdea'].includes(data.op);

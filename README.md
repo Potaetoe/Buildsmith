@@ -30,6 +30,20 @@ Save your character in PoB2 with **Ctrl+S**. Open **Compare build**, choose a sk
 
 This feature uses no AI, account, network or game input. If a recent game import has no matching local XML, choose **My characters** and import the saved PoB2 file directly. Buildsmith checks for a matching save before each comparison. Repeating the last calculation can reuse an in-memory result.
 
+## Guided checks and saved evidence
+
+Choose a question on Overview. **Saved results** opens the last report without using Codex. Discoveries shows the answer first. Expand **Run another check** to start a new request.
+
+| Check | Target web actions | Stop threshold |
+| --- | ---: | ---: |
+| What changed? | 4 | 6 |
+| What am I missing? | 5 | 12 |
+| Improve my build | 4 | 10 |
+
+The live counter measures completed Codex web events, including page opens and finds. One event can include multiple queries. Buildsmith stops the CLI on the first observed excess and keeps your prior report. Work may already be in flight. This is not a billing cap. No automatic retry runs. The separate Explore game news and Find player builds tools do not use these limits.
+
+For 24 hours, up to six source summaries from observed links can help another guided check on the same character, patch, plan, goal and rotation. The count shows notes passed to Codex. It cannot show which notes the model used. These summaries are model interpretations. The new search still needs live evidence. Older findings stay in discovery history for context and duplicate checks.
+
 ## How research checks suggestions
 
 With a matching PoB2 save, each of the three guided checks measures the selected skill and current stats first. Codex receives the baseline, gem groups, equipped slot names and the usual gameplay context. Your XML file and local path stay on the PC. Live research uses your Codex allowance. Local calculations add no web searches.
@@ -131,7 +145,7 @@ Open **Patch checklist and corrections** to compare a fresh search with the [GGG
 
 **Observed** means Codex returned a dated release summary and its search record contained the link. **Cached** means the result came from an earlier same-league report. **Unconfirmed** and **Missing** identify gaps. Even a full match cannot establish every edit, announcement or staff reply. Check **Research coverage and gaps** before relying on an interaction.
 
-Patch checks and general news searches compare the [Waypost index](https://waypost.gg/poe-2/patch-notes) with the previous successful check. Buildsmith stores fingerprints of versioned summaries locally. New links and revisions give Codex a starting point for searches of Reddit, Maxroll, Mobalytics, community forums and other sources. Waypost receives no character fields, account data or cookies. **What changed?** sends changed leads and the last relevant check date when available. **What am I missing?** skips the patch inventory and focuses on one practical interaction. Only **Explore game news** sends previous coverage and the full index. If the index is unavailable, the dated checklist and Codex search still work.
+Patch checks and general news searches compare the [Waypost index](https://waypost.gg/poe-2/patch-notes) with the previous successful check. Buildsmith stores fingerprints of versioned summaries locally. New links and revisions give Codex a starting point for searches of Reddit, Maxroll, Mobalytics, community forums and other sources. Waypost receives no character fields, account data or cookies. **What changed?** sends changed leads and the last relevant check date when available. **What am I missing?** skips the patch inventory and looks for up to three distinct interactions. Only **Explore game news** sends previous coverage and the full index. If the index is unavailable, the dated checklist and Codex search still work.
 
 Community reports can identify useful techniques and possible patch effects. They cannot confirm an official change. Edits on Waypost may be editorial, and some GGG amendments may never appear there. Buildsmith checks on demand. It does not scrape the forum through WebView2 or start background model requests.
 
