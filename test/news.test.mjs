@@ -61,6 +61,7 @@ function fakeCLI(t){
     cli.stdin.setEncoding('utf8').on('data',chunk=>input+=chunk).on('end',()=>{
       const schema=JSON.parse(fs.readFileSync(join(opts.cwd,'reply.json'),'utf8'));
       mock.calls.push({args,input,schema});
+      mock.onCall?.(mock.calls.length);
       const results=(mock.links||mock.result.sources.map(s=>s.link)).map(url=>({url}));
       if(mock.search)cli.stdout.write(JSON.stringify({type:'item.completed',item:{id:'s1',type:'web_search',results}})+'\n');
       cli.stdout.write(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:JSON.stringify(mock.result)}})+'\n');
@@ -349,7 +350,11 @@ test('technique checks compare the saved rotation, existing setup and remembered
   assert.equal(duplicate.verdict,'no-match');
   assert.equal(duplicate.reason,'rotation');
   assert.match(duplicate.answer,/already in your saved rotation/);
+  assert.match(duplicate.answer,/Perforate → Rending Dash/);
   assert.equal(duplicate.ideas.length,0);
+  assert.equal(duplicate.searches,2);
+  assert.equal(cli.calls.length,2);
+  assert.match(cli.calls[1].input,/Follow-up: the previous search/);
   const call=cli.calls[0];
   const input=JSON.parse(call.input.split('\n\n').at(-1));
   assert.equal(input.build.rotation,b.rotation);
@@ -376,7 +381,10 @@ test('technique checks compare the saved rotation, existing setup and remembered
   assert.equal(replay().verdict,'techniques-found');
   cli.result.ideas=[];
   cli.result.alreadyUsed=true;
-  assert.equal((await run()).reason,'rotation');
+  cli.result.skippedSteps=steps;
+  assert.match((await run()).answer,/Perforate → Rending Dash/);
+  cli.result.skippedSteps=['Engage','Perforate'];
+  assert.doesNotMatch((await run()).answer,/Engage → Perforate/);
 });
 
 test('guided checks preserve the plan, conversation, and review and forward mirror changes without raw page text',async t=>{
@@ -416,4 +424,33 @@ test('other check retains only the answer and its sources on the same setup',asy
   assert.doesNotMatch(JSON.stringify(rest),/First verdict/);
   await db.act({id,version:db.read().version,op:'edit',build:{goal:'Change direction'}});
   assert.equal((await check('techniques')).summaries,undefined);
+});
+
+test('one follow-up can replace a duplicate and counts both searches without mixing citations',async t=>{
+  const cli=fakeCLI(t),b=structuredClone(fixture),counts=[];
+  b.rotation='Perforate then Rending Dash';
+  b.character.fields.skills='Perforate\nRending Dash';
+  Object.assign(cli.result,{alreadyUsed:true,skippedSteps:['Perforate','Rending Dash'],
+    ideas:[],answerIds:[0],verdict:'no-match'});
+  cli.onCall=n=>{
+    if(n!==2)return;
+    cli.result.sources[1].status='demonstration';
+    Object.assign(cli.result,{alreadyUsed:false,skippedSteps:[],answer:'Try a different support.',
+      answerIds:[1],verdict:'techniques-found',ideas:[{...sample.ideas[0],origin:'player',
+        title:'Change support',sourceIds:[1],steps:['Perforate'],addition:'New Support',
+        difference:'Missing support',rule:'Supported attack',applicability:'now',
+        change:'Link New Support to Perforate.'}]});
+  };
+  const report=await exploreNews(b,undefined,graph,p=>counts.push(p.count),undefined,'techniques');
+  assert.deepEqual(counts,[1,2]);
+  assert.equal(report.searches,2);
+  assert.equal(report.answer,'Try a different support.');
+  assert.deepEqual(report.answerIds,[1]);
+  assert.equal(report.ideas[0].addition,'New Support');
+  assert.equal(report.reason,undefined);
+  assert.equal(JSON.parse(cli.calls[1].input.split('\n\n').at(-1)).excluded.reason,'rotation');
+  cli.result.ideas=[];
+  cli.result.verdict='no-match';
+  await exploreNews(b,undefined,graph,undefined,undefined,'techniques');
+  assert.equal(cli.calls.length,3);
 });

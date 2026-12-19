@@ -15,9 +15,9 @@ Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from 
 - **What am I missing?** looks for something other players do differently. Compare the proposed interaction, PoE2 rule, prerequisites, tradeoff and repeatable test with your setup. Verify requirements in PoB2 and the game. Future options cannot add passive points through this check.
 - **Compare with my build** shows what would change, the requirements and how to test the idea.
 
-Each check starts one live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Discoveries** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
+Each check starts a live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Discoveries** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
 
-Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. A technique check can find no new interaction. A future idea may resurface when it becomes usable.
+Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. When a technique repeats your routine, setup or prior discoveries, the search looks for alternatives. If only a duplicate comes back, Buildsmith can make one additional live Codex request within the same time limit. The search counter includes both attempts. A technique check can find no new interaction. A future idea may resurface when it becomes usable.
 
 Buildsmith keeps up to six dated summaries per search type per build, including useful findings from earlier setups. It favors stronger findings when space runs out. Each check can reuse up to seven summaries and public links as leads. Setup changes flag older results for verification. Earlier reports cannot apply changes. A weaker result alone does not retract a finding. Existing libraries pick up available reports on the next successful check.
 

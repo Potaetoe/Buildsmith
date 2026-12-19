@@ -70,7 +70,7 @@ function patchCoverage(audit){
 
 export const checks={
  impact:{label:'What changed?',icon:'shield',description:'Check patch effects on your setup.',progress:'Comparing patch notes and corrections with your build and saved plan…'},
- techniques:{label:'What am I missing?',icon:'people',description:'Compare player techniques with your rotation.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
+ techniques:{label:'What am I missing?',icon:'people',description:'Skips repeats and can make one extra Codex request.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
  overview:{progress:'Checking league changes, player discoveries and guides…'}
 };
 export function guidedChecks(b,busy=false){
