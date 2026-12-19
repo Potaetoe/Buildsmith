@@ -1,3 +1,4 @@
+import {calculator} from './lib/calculator.mjs';
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -17,10 +18,10 @@ const assets={
   '/':'text/html','/style.css':'text/css','/tree.css':'text/css',
   '/app.js':'text/javascript','/tree.js':'text/javascript','/views.js':'text/javascript','/reports.js':'text/javascript',
   '/characters.js':'text/javascript','/checks.js':'text/javascript','/updates.js':'text/javascript',
-  '/equipment.js':'text/javascript','/coach.js':'text/javascript','/settings.js':'text/javascript',
+  '/compare.js':'text/javascript','/equipment.js':'text/javascript','/coach.js':'text/javascript','/settings.js':'text/javascript',
   '/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'
 };
-const postRoutes=new Set([...treeRoutes,'/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters']);
+const postRoutes=new Set([...treeRoutes,'/api/compare','/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters']);
 const maxBodyBytes=34*1024*1024;
 
 async function readCommand(req){
@@ -43,6 +44,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
   const token=randomBytes(32).toString('hex');
   let origin, db, roster, files, busy=false, newsProgress;
   let access;
+  const compare=calculator({install:pobInstall,folders:pobFolders});
   const lifetime=new AbortController();
   const server=createServer(async (req,res)=>{
     const ctrl=new AbortController();
@@ -94,6 +96,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         return send(200,await updates(data));
       }
       if(path==='/api/preview')return send(200,preview(data.game,data));
+      if(path==='/api/compare')return send(200,await compare(db,data,signal));
       if(path==='/api/characters')return send(200,await roster.handle(data,db,signal));
       if(treeRoutes.has(path))return send(200,await files.tree(path,data,signal));
       if(path==='/api/filter'||path==='/api/install-filter')return send(200,files.filter(path,data));

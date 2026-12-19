@@ -6,6 +6,7 @@ import {createChecks} from './checks.js';
 
 import {coach,openExperiment} from './coach.js';
 import {equipment,bindEquipment} from './equipment.js';
+import {mountComparison} from './compare.js';
 import {defaults,setupCard,openSetup,openSettings,showRecovery} from './settings.js';
 
 const $=s=>document.querySelector(s);
@@ -349,9 +350,12 @@ function main(installFilter=false){
    return;
  }
  if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn("backup","Restore last save","hist")}${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
- const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['discoveries','Discoveries','search'],['equipment','Compare gear','shield'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree'],['compare','Compare build','flow']]:[]),['discoveries','Discoveries','search'],['equipment','Compare gear','shield'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
  const progress=checks.progress();
+ const pasted=section==='compare'&&$('#gear-paste')?.value.trim();
+ const pendingItem=pasted?{text:pasted,slot:$('#gear-slot').selectedOptions[0].dataset.slot}:null;
  const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
+  compare:()=>heading('Compare build','','Free on this PC. PoB2 tests a copy. Your files stay unchanged.')+'<div id="comparison"></div>',
   equipment,discoveries:b=>discoveries(b,{...progress,preferences:prefs(),files:receiptFor(b),plan:planSummary(b)}),
   sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
  $('#main').innerHTML=`<header class="banner">
@@ -361,7 +365,9 @@ function main(installFilter=false){
  <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
  <div class="canvas">${views[section](b)}</div>`;
  syncPanes();
+ if(section==='compare')void mountComparison($('#comparison'),api,{id:b.id,version:state.version},pendingItem);
  if(section==='equipment')bindEquipment($('.canvas'),b,b.preferences,options=>act('configure',{options}).catch(e=>notify(e.message)));
+ if($('#gear-build'))$('#gear-build').onclick=()=>$('.tabs [data-value="compare"]').click();
  if(section==='tree')void mountTree(b);
  if(section==='filter'&&canFilter(b))void loadFilter(installFilter);
 }
@@ -630,7 +636,7 @@ let restoredPause=false,syncing=false,syncLabel='Checking PoB2…';
 async function syncPoB(first=false){
  if(restoredPause)return;
  if(!state||state.recoveryRequired||!prefs().sync){syncLabel='PoB2 sync off';return}
- if(syncing||checks.busy||modal.open||section==='tree'||section==='equipment'||keepDraft())return;
+ if(syncing||checks.busy||modal.open||section==='tree'||section==='equipment'||section==='compare'||keepDraft())return;
  syncing=true;
  try{
    const version=state.version;

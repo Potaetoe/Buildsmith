@@ -19,6 +19,17 @@ Open the sample or choose **Set my goal**. Pick a goal or write your own. Tell B
 - Each build has its own quick check focus, gear priority, filter focus and stage. For an Eviscerate goal you can switch off the level 41 planner milestone.
 - **Restore last save** previews the previous library for all builds. Restoring leaves game files alone and pauses sync until you save Settings or restart. A single previous save is for recovery. Keep separate backups for longer history.
 
+## Compare your whole build
+
+Save your character in PoB2 with **Ctrl+S**. Open **Compare build**, choose a skill and select one or more changes. **Calculate** runs the installed Windows PoB2 engine on a copy. You can also paste an item in **Compare gear** and choose **Test in my build**.
+
+- Replace one equipped item with complete English clipboard text. Check unmatched modifiers and weapon compatibility in PoB2.
+- Change the level of one saved gem or turn it on or off. To add other gems, edit a copy in PoB2 first.
+- Test the saved passive plan against the imported tree at your current level. Select new attribute or variant choices in PoB2 before comparing. Check that you have the points.
+- The result uses the selected skill and saved combat settings. Check boss conditions, requirements and weapon sets in PoB2. The figures do not simulate your rotation. Changes to your notes or manual text fields are not used in place of the saved XML.
+
+This feature uses no AI, account, network or game input. If a recent game import has no matching local XML, choose **My characters** and import the saved PoB2 file directly. Buildsmith checks for a matching save before each comparison. Repeating the last calculation can reuse an in-memory result.
+
 ## What can I try next?
 
 - **What changed?** compares changes to the game with your imported skills, equipment, passives and goal. Look for the short answer and supporting links. When available, **Last PoB2 refresh** shows fields changed by a local import separately from patch effects. “No impact confirmed” applies only to the evidence found.

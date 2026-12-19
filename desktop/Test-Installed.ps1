@@ -126,6 +126,7 @@ try {
     if (!$LiveUpgrade -and (Get-FileHash -LiteralPath $app).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root 'Buildsmith.exe')).Hash) {
         throw 'The installed launcher differs from the release build.'
     }
+    if (!(Test-Path -LiteralPath (Join-Path $target 'runtime\Calculator.exe'))) { throw 'Calculator missing after upgrade.' }
     Assert-BuildsmithData
     Invoke-BuildsmithInstaller i $old 'downgrade'
     Assert-BuildsmithVersion $version
@@ -133,6 +134,6 @@ try {
     if ($installed) { Invoke-BuildsmithInstaller x $installed 'uninstall' }
 }
 Assert-BuildsmithData
-foreach ($item in @($app, $shortcut, (Join-Path $target 'server.mjs'), (Join-Path $target 'runtime\node.exe'))) {
+foreach ($item in @($app, $shortcut, (Join-Path $target 'runtime\Calculator.exe'), (Join-Path $target 'server.mjs'), (Join-Path $target 'runtime\node.exe'))) {
     if (Test-Path -LiteralPath $item) { throw "Uninstall left $item behind." }
 }

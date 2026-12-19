@@ -54,11 +54,11 @@ try {
         'lib\discoveries.mjs','lib\novelty.mjs','lib\future-techniques.mjs',
         'lib\build-profile.mjs','lib\build-sources.mjs','lib\build-ideas.mjs','lib\build-review.mjs',
         'lib\campaign-report.mjs','lib\research-records.mjs','lib\character-import.mjs',
-        'lib\character.mjs','lib\roster.mjs','lib\importer.mjs','lib\pobtree.mjs','lib\tree-map.mjs',
+        'lib\calculator.mjs','lib\calc-source.mjs','lib\character.mjs','lib\roster.mjs','lib\importer.mjs','lib\pobtree.mjs','lib\tree-map.mjs',
         'lib\upgrades.mjs','lib\plan-history.mjs','lib\planner.mjs','lib\filter.mjs',
         'lib\game-files.mjs','lib\game-exports.mjs','lib\desktop-access.mjs',
         'lib\updates.mjs','lib\desktop-updates.mjs',
-        'public\equipment.js','public\coach.js','public\settings.js','public\app.js','public\views.js','public\reports.js','public\characters.js','public\checks.js',
+        'public\compare.js','public\equipment.js','public\coach.js','public\settings.js','public\app.js','public\views.js','public\reports.js','public\characters.js','public\checks.js',
         'public\updates.js','public\index.html','public\mark.svg','public\ridge.svg','public\style.css',
         'public\tree.css','public\tree.js'
     )
@@ -69,6 +69,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $WebView2Directory $dll) -Destination (Join-Path $stage 'desktop\sdk')
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WebView2-LICENSE.txt') -Destination (Join-Path $stage 'desktop\sdk\LICENSE.txt')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'dist\Calculator.exe') -Destination (Join-Path $stage 'runtime\Calculator.exe')
     Copy-Item -LiteralPath $nodePath -Destination (Join-Path $stage 'runtime\node.exe')
     $license = Join-Path $stage 'runtime\LICENSE.txt'
     if (!$NodeLicense) { $NodeLicense = Join-Path (Split-Path -Parent $nodePath) 'LICENSE' }

@@ -73,5 +73,7 @@ $manifest = (Get-Content -LiteralPath "$PSScriptRoot\app.manifest" -Raw).Replace
 [IO.File]::WriteAllText("$output\Version.cs", ('[assembly: System.Reflection.AssemblyVersion("' + $version + '.0")]'))
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$output\Buildsmith.exe" "/win32icon:$icon" "/win32manifest:$output\app.manifest" "/r:$managed\Microsoft.Web.WebView2.Core.dll" "/r:$managed\Microsoft.Web.WebView2.WinForms.dll" /r:System.Drawing.dll /r:System.Windows.Forms.dll "$PSScriptRoot\Buildsmith.cs" "$output\Version.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed.' }
+& $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$output\Calculator.exe" "/resource:$PSScriptRoot\Calculator.lua,adapter" "$PSScriptRoot\Calculator.cs" "$output\Version.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Calculator compilation failed.' }
 Write-Output "Compiled $output\Buildsmith.exe"
 

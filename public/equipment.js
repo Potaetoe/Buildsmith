@@ -132,10 +132,11 @@ export function equipment(build){
  const title=heading('Compare gear','','Free on this PC. Your items and plan stay unchanged.');
  if(!rows.length)return title+'<div class="empty">Import a character with equipment to compare items.</div>';
  return title+`<div class="ref"><div class="overview">
- <label class="field">Equipped item<select id="gear-slot">${rows.map((row,i)=>'<option value="'+i+'">'+esc(row.slot+' · '+row.name)+'</option>').join('')}</select></label>
+ <label class="field">Equipped item<select id="gear-slot">${rows.map((row,i)=>'<option value="'+i+'" data-slot="'+esc(row.slot)+'">'+esc(row.slot+' · '+row.name)+'</option>').join('')}</select></label>
  <label class="field">Gear priority<select id="gear-priority">${Object.entries(priorities).map(([key,value])=>'<option value="'+key+'">'+value+'</option>').join('')}</select></label></div>
  <label class="field">New item<textarea id="gear-paste" rows="4" spellcheck="false" placeholder="Hover over an item in PoE2, press Ctrl+C, then paste its English text here."></textarea></label>
  <div class="flex">${isSample(build)&&rows[0].name==='Sample boots'?'<button type="button" id="gear-example" class="solid">Try sample boots</button><span class="hint">Practice with made-up items.</span>':''}
+ ${build.character?'<button type="button" id="gear-build" class="solid" hidden>Test in my build</button>':''}
  <button type="button" id="gear-clear">Clear item</button></div></div>
  <section id="gear-results" aria-live="polite" class="ref">Paste one item to see what you gain and lose.</section>`;
 }
@@ -147,6 +148,7 @@ export function bindEquipment(container,build,preferences={},savePref=()=>{}){
  const slot=find('slot'),priority=find('priority'),result=find('results'),rows=equipmentRows(build);
  if(Object.hasOwn(priorities,preferences.gearPriority))priority.value=preferences.gearPriority;
  function update(){
+   if(find('build'))find('build').hidden=!paste.value.trim();
    if(!paste.value.trim()){result.textContent='Paste one item to see what you gain and lose.';return}
    result.innerHTML=renderChanges(compareEquipment(rows[Number(slot.value)],paste.value,build.character?.fields?.level??build.level),priority.value);
  }
