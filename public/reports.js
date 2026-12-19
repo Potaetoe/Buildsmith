@@ -3,6 +3,7 @@ import {esc,fields,icon,btn,date,canFilter,heading,reviewButton,fileStatus,sourc
 const reportByline=r=>({campaign:'Included campaign research · matched to your snapshot',live:'Live Codex search',starter:'Included research',session:'Codex workspace research'}[r.origin]||'Saved research');
 export const staleReport=b=>b.research?.profile && Object.entries(b.research.profile).some(([k,v])=>b[k]!==v);
 
+import {experimentButton} from './coach.js';
 function newsSource(s){
  const label={live:'Official release',upcoming:'Official announcement',demonstration:'Player demonstration',discovery:'Community discovery',theory:'Community theory'};
  const meta=[label[s.status],s.author,s.published,s.patch&&s.patch!=='unknown'?'Patch '+s.patch:'',s.cached?'Previously reviewed':'',
@@ -39,7 +40,7 @@ function newsIdea(b,idea,index,stale){
  ${line('Test',idea.test)}${line('Measure',idea.measure)}</div></div></details>
  <details><summary>Supporting sources (${idea.sourceIds.length})</summary>${idea.sourceIds.map(i=>newsSource(b.news.sources[i])).join('')}</details>
  ${line('Suggested passives',ids.map((id,i)=>idea.treePicks?.[i]?.name||'Passive').join(', '))}${ids.length?`<details><summary>Passive IDs</summary>${esc(ids.join(', '))}</details>`:''}
- <div class="flex wrap">${canApply?btn('apply-idea','Apply to plan','check','solid',key):''}${defer?btn('defer-idea','Save for later','book','',key):''}${btn('save-idea','Save idea to notes','book','',key)}</div></article>`;
+ <div class="flex wrap">${canApply?btn('apply-idea','Apply to plan','check','solid',key):''}${technique&&!stale?experimentButton(index):''}${defer?btn('defer-idea','Save for later','book','',key):''}${btn('save-idea','Save idea to notes','book','',key)}</div></article>`;
 }
 
 function newsReceipt(b,files){
@@ -78,15 +79,16 @@ export const checks={
  techniques:{label:'What am I missing?',icon:'people',description:'Skips repeats and can make one extra Codex request.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
  overview:{progress:'Checking league changes, player discoveries and guides…'}
 };
-export function guidedChecks(b,busy=false){
+export function guidedChecks(b,busy=false,p={}){
  if(busy||!canFilter(b))return '';
+ if(p.cloud===false)return '<p class="hint">Live checks are off. Local tools still work. '+btn('settings','Settings','grid','plain')+'</p>';
  const ready=b.futureTechniques?.find(item=>item.missing?.length===0);
  return `<section class="ref guided" aria-label="Compare my build">
  <div class="guided-actions">${['impact','techniques'].map(mode=>{
    const c=checks[mode];
-   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${mode==='techniques'&&ready?'Ready to recheck · '+esc(ready.title):c.description}</p></div>`;
- }).join('')}${b.character?`<div>${reviewButton('solid full')}<p class="hint">Adds compatible passives and saves the PoE2 planner and loot filter.</p></div>`:`<div>${btn('research','Find player builds','search','solid full')}<p class="hint">Get advice for your goal.</p></div>`}</div>
- <p class="hint">These checks use your Codex allowance and send your setup, rotation, goal and relevant discoveries to Codex. ${b.character?'Only Improve my build updates your plan.':'Your plan stays unchanged.'}</p>
+   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${mode==='techniques'&&ready?'Ready to recheck · '+esc(ready.title):mode==='techniques'&&p.followUp===false?'One Codex request. No follow-up.':c.description}</p></div>`;
+ }).join('')}${b.character?`<div>${reviewButton('solid full')}<p class="hint">${p.autoApply?'Apply compatible passives.':'Preview passive changes first.'} ${p.autoExport?'Saving also writes the planner and loot filter.':'Save planner and loot filter separately.'}</p></div>`:`<div>${btn('research','Find player builds','search','solid full')}<p class="hint">Get advice for your goal.</p></div>`}</div>
+ <p class="hint">These checks use your Codex allowance and send your setup, rotation, goal and relevant discoveries to Codex. ${p.shareTrials?'Linked test outcomes are included.':''}</p>
  </section>`;
 }
 
@@ -140,7 +142,7 @@ function researchView(b,{busy,requestMode,lastMode,lastError,lastCharacterReview
  const list=(r?.sourceIds||[]).map(id=>b.sources.find(s=>s.id===id)).filter(Boolean);
  const running=busy&&requestMode==='research';
  const header=` ${running?`<div class="notice progress" role="status"><span class="spinner"></span>Searching for player builds and checking their advice…</div>`:''}
- ${lastError && lastMode==='research'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous results are still here.':''} ${btn('retry',lastCharacterReview?'Retry and save plan':'Retry search','refresh')}</div>`:''}`;
+ ${lastError && lastMode==='research'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous results are still here.':''} ${btn('retry',lastCharacterReview?'Retry review':'Retry search','refresh')}</div>`:''}`;
  if(!r)return header;
  const missing=r.sourceIds.length-list.length;
  const details=`<section class="ref report">
@@ -231,11 +233,11 @@ export function discoveries(b,progress={}){
  const secondary=primary==='news'?'Player advice':checks[other?.mode]?.label||'Game news';
  const main=primary==='news'?newsView(b,progress):researchView(b,progress);
  const alternate=other?(primary==='news'?researchView(b,progress):newsView(b,progress)):'';
- const more=busy?'':'<details class="ref"><summary>More searches</summary><div class="flex wrap">'+
+ const more=busy||progress.preferences?.cloud===false?'':'<details class="ref"><summary>More searches</summary><div class="flex wrap">'+
    (b.character||!canFilter(b)?btn('research','Find player builds','search'):'')+
    (canFilter(b)?btn('explore-news','Explore game news','news','','overview'):'')+
    '</div><p class="hint">These searches use Codex with your setup, goal and saved rotation. Neither updates your plan.</p></details>';
- return heading('Discoveries',busy?btn('stop','Stop search','stop'):'')+guidedChecks(b,busy)+main+futureTechniques(b)+
+ return heading('Discoveries',busy?btn('stop','Stop search','stop'):'')+guidedChecks(b,busy,progress.preferences)+main+futureTechniques(b)+
    (alternate?'<details class="ref"><summary>'+esc(secondary)+' · '+esc(date(other.date))+'</summary>'+alternate+'</details>':'')+
    previousDiscoveries(b,current?.date)+more;
 }

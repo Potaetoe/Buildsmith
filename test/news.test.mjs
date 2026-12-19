@@ -550,3 +550,13 @@ test('technique checks leave patch tracking and its next revision intact without
   assert.equal(requests,1);
   assert.equal(impact.audit.fingerprints.prior,'saved');
 });
+
+test('disabling follow-up stops after one request even for a repeat',async t=>{
+  const cli=fakeCLI(t),b=structuredClone(fixture);
+  b.rotation='Perforate then Rending Dash';
+  b.character.fields.skills='Perforate\nRending Dash';
+  Object.assign(cli.result,{alreadyUsed:true,skippedSteps:['Perforate','Rending Dash'],
+    ideas:[],answerIds:[0],verdict:'no-match'});
+  await exploreNews(b,undefined,graph,undefined,undefined,'techniques',{followUp:false});
+  assert.equal(cli.calls.length,1);
+});

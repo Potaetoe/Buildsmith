@@ -4,12 +4,17 @@ import {openCharacters,characterPanel} from './characters.js';
 import {createUpdates} from './updates.js';
 import {createChecks} from './checks.js';
 
+import {coach,openExperiment} from './coach.js';
+import {equipment,bindEquipment} from './equipment.js';
+import {defaults,setupCard,openSetup,openSettings,showRecovery} from './settings.js';
+
 const $=s=>document.querySelector(s);
 const token=$('meta[name=buildsmith]').content;
 const modal=$('#modal');
 let state, active=localStorage.getItem('active'), section='overview',timer;
 let filterPreview=null;
-const filterSettings=new Map();
+const prefs=()=>({...defaults,...state?.preferences,goalGem:build()?.preferences?.goalGem??true});
+const filterFor=b=>({focus:b?.preferences?.focus||'auto',stage:b?.preferences?.stage||'auto'});
 const compact=matchMedia('(max-width:760px)');
 let libraryOpen=false;
 function syncPanes(){
@@ -28,8 +33,10 @@ function closePanes(restore=false){
 }
 compact.addEventListener('change',()=>{libraryOpen=false;syncPanes()});
 const fileReceipts=new Map();
-const plannerSettings=new Map();
-const exportSettings=id=>({...filterSettings.get(id),goal:plannerSettings.get(id)??true});
+const exportSettings=id=>{
+ const b=state?.builds.find(item=>item.id===id);
+ return {...filterFor(b),goal:b?.preferences?.goalGem??true,autoExport:prefs().autoExport};
+};
 const keepDraft=()=>Boolean(window.hasTreeDraft?.(active));
 const reviewFor=b=>b.research?.snapshot?b.research:b.lastPlanReview;
 const fileBasis=b=>JSON.stringify([b.character?.date,b.treePlan?.date,b.level,b.patch,b.className,b.name,b.skills,b.goal,b.rotation,b.gear,b.passives]);
@@ -47,18 +54,19 @@ function planSummary(b,compact=false){
  const picks=relevant?r.treePicks||[]:[];
  const receipt=receiptFor(b);
  const saved=Boolean(b.treePlan);
- const canApply=picks.length&&(!update||['blocked','undone'].includes(update.status));
+ const preview=update?.status==='preview';
+ const canApply=picks.length&&(!update||['blocked','undone'].includes(update.status)||preview&&update.added.length);
  const changes=relevant&&update?.canUndo?update.added:[];
- const details=picks.filter(p=>changes.includes(p.id)||canApply);
+ const details=picks.filter(p=>changes.includes(p.id)||canApply&&(!preview||update.added.includes(p.id)));
  const hasUpdate=relevant&&update&&(!saved||update.canUndo||update.status!=='applied');
  const title=hasUpdate?update.message:canApply?'The last review has passive suggestions ready to add.':saved?'Your passive plan is saved separately from your character.':'Your plan starts with the imported passives.';
  const actions=(section!=='tree'?btn('tab','Passive tree','tree','','tree'):'')+
    (canApply?btn('apply-picks','Apply to plan','check','solid'):'')+
-   (relevant&&update?.canUndo?btn('undo-picks','Undo plan changes','hist'):'')+
-   (section!=='tree'?btn('planner','Save .build to PoE2','export'):'');
+   (relevant&&(update?.canUndo||update?.canUndoPrevious)?btn('undo-picks',update.canUndoPrevious?'Undo last applied change':'Undo plan changes','hist'):'')+
+   (section!=='tree'?btn('planner','Preview .build','export'):'');
  if(compact&&!canApply&&!hasUpdate&&!receipt)return '';
  return `<section class="plan-summary ${compact?'compact':''}">
- <div class="flex plan-label">${icon('tree')}<h3>${changes.length?'Your plan changed':'Passive plan'}</h3>${b.treePlan?.date?`<small>${esc(date(b.treePlan.date))}</small>`:''}</div>
+ <div class="flex plan-label">${icon('tree')}<h3>${preview?'Proposed passives':changes.length?'Your plan changed':'Passive plan'}</h3>${b.treePlan?.date?`<small>${esc(date(b.treePlan.date))}</small>`:''}</div>
  <p role="status">${esc(title)}</p>
  ${details.length?`<details class="picks"><summary>${esc(details.map(p=>p.name||'Passive').join(' · '))}</summary>${details.map(p=>`<div><b>${esc(p.name||'Passive')} · #${esc(p.id)}</b><span>${esc(p.reason)}</span></div>`).join('')}</details>`:''}
  ${keepDraft()?'<p class="character-warning">Save or discard your tree edits before changing the saved plan.</p>':''}
@@ -93,6 +101,7 @@ async function api(path,body,signal) {
 }
 async function act(op,data={},signal) {
   if(checks.busy&&!checks.owns(signal))throw new Error('Finish or stop the current request first.');
+  if(op==='research'&&data.characterReview)data={...data,previewOnly:!prefs().autoApply};
   const result=await api('action',{version:state.version,id:active,op,...data},signal);
   state=result.state;
   if(result.files)rememberFiles(state.builds.find(b=>b.id===result.id),result.files);
@@ -120,7 +129,7 @@ function sidebar(){
  <div class="caption spaced">My builds <span>${list.length}</span></div>
  <nav>${list.map(b=>`<button data-act="select" data-value="${b.id}" class="build-item ${b.id===active?'on':''}">
  <span class="sigil">${icon('sword',19)}</span><span><b>${esc(b.name)}</b><small>${esc(b.character?[(b.level&&'Lvl '+b.level),b.className].filter(Boolean).join(' · '):b.research?.origin==='starter'?'Example · Level 22':b.game)}</small></span></button>`).join('')}</nav></div>
- <div class="utility">${btn('import','Import backup','import','plain')}${btn('archive-list','Archive','archive','plain')}
+ <div class="utility">${btn('settings','Settings','grid','plain')}${btn('import','Import backup','import','plain')}${btn('archive-list','Archive','archive','plain')}
  ${btn('codex-status','Check Codex','spark','plain')}${btn('updates',updates.label(),'export',updates.available?'plain available':'plain')}${btn('help','How to use','help','plain')}</div>
  <div class="storage">${icon('refresh',17)}<span id="sync-status" role="status">${esc(syncLabel)}</span></div>`;
 }
@@ -140,7 +149,7 @@ function overview(b){
    return `<div class="preserve">${esc(b[key])}</div>`;
  };
  const edited=b.character&&['level','className','skills','gear','passives'].some(k=>(b.character.fields[k]||'')!==(b[k]||''));
- return heading('Build overview',tools)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy)+`<div class="overview">
+ return setupCard(b)+heading('Build overview',tools+btn('setup','My goal','target'))+coach(b,b.preferences?.coachFocus)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy,prefs())+`<div class="overview">
  ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
  ${block('goal','target',paragraph('goal'),'wide goal')}
  ${block('rotation','flow',rotation,'wide')}
@@ -170,7 +179,7 @@ async function loadFilter(autoInstall=true){
  const el=$('#loot-preview'), b=build();
  if(!el||!canFilter(b))return;
  const version=state.version;
- const settings=filterSettings.get(b.id)||{focus:'auto',stage:'auto'};
+ const settings=filterFor(b);
  filterPreview=null;
  el.setAttribute('aria-busy','true');
  const request=String(++filterRequest);
@@ -181,15 +190,15 @@ async function loadFilter(autoInstall=true){
    if(!valid())return;
    filterPreview=result;
    if(result.placement)rememberFiles(b,{filter:result.placement});
-   const placement=result.placement||receiptFor(b)?.filter;
+   const placement=result.placement;
    const current=el.contains(document.activeElement)?document.activeElement.id:null;
    const selector=(key,title)=>`<label class="field">${title}<select id="filter-${key}" data-setting="${key}">
      ${Object.entries(result.options[key]).map(([k,v])=>`<option value="${esc(k)}" ${settings[key]===k?'selected':''}>${esc(v)}</option>`).join('')}
    </select></label>`;
    const resolved=['focus','stage'].map(k=>result.options[k][result[k]]||result[k]).join(' · ');
    const actions=btn('download-filter','Download .filter','export')+(!placement||placement.error?btn('retry-filter',placement?'Retry save':'Save to PoE2','refresh','solid'):'');
-   el.innerHTML=heading('Loot filter',actions,'Opening this tab or changing a setting saves the filter to PoE2. All drops stay visible.')+
-     (placement?fileStatus({filter:placement}):'<p class="notice">The build changed. Save the updated filter to PoE2.</p>')+`
+   el.innerHTML=heading('Loot filter',actions,'Preview only. Choose Save to PoE2 to write this filter. All drops stay visible.')+
+     (placement?fileStatus({filter:placement}):'<p class="notice">Preview only. Save when ready.</p>')+`
      <div class="filter-controls">${selector('focus','Weapon focus')}${selector('stage','Progression')}</div>
      <section class="ref goal">
        <div class="block-head">${icon('filter')}<h3>${esc(resolved)}</h3></div>
@@ -231,7 +240,7 @@ async function showCodex(){
   }
   here.outerHTML='<div class="choices">'+rows({Installation:s.installed?'codex-cli '+s.version:'Unavailable',Login:s.signedIn?'Signed in':'Unconfirmed',Capabilities:s.supported?'Structured reviews supported':'Unconfirmed',Network:s.restricted?'Restricted by host':'No host restriction reported'})+'</div>'+
     messages.map(t=>'<p class="character-warning">'+esc(t)+'</p>').join('')+
-    '<p class="hint">Installation and login checks use no model calls. Improve my build uses Codex with your setup, rotation, goal and discoveries. It saves compatible passives and writes the planner and loot filter.</p><div class="actions">'+btn('close','Close','','plain')+btn('codex-status','Recheck','refresh')+
+    '<p class="hint">Installation and login checks use no model calls. Improve my build uses Codex with your setup, rotation, goal and discoveries. Choose how to apply passives and save files in Settings.</p><div class="actions">'+btn('close','Close','','plain')+btn('codex-status','Recheck','refresh')+
     (build()?.character&&s.signedIn&&s.supported&&!s.restricted?btn('cli-review','Improve my build','spark','solid'):'')+'</div>';
  }catch(e){if(here.isConnected)here.textContent=e.message}
 }
@@ -250,7 +259,7 @@ async function mountTree(b,external=null){
      view.graph.warnings.push(...external.warnings,'Imported comparison uses the planner’s passives only. Exported gems, gear and weapon sets come from this character.');
    }
    const panel=$('#tree-panel');
-   await window.showPassiveTree(panel,{build:b,api,...view,external:Boolean(external),
+   await window.showPassiveTree(panel,{build:b,api,...view,autoExport:prefs().autoExport,external:Boolean(external),
     save:async (ids,fromReview)=>{
       const settings=exportSettings(b.id);
       const r=fromReview?await api('action',{...request,op:'applyTreePicks',settings}):
@@ -279,34 +288,33 @@ async function exportPlanner(ids){
  if(!b?.character)throw new Error('Import your character from PoB2 first.');
  const meta={id:b.id,version:state.version,ids};
  const target=/eviscerate/i.test(b.goal);
- dialog('PoE2 planner file', '<p class="hint">Buildsmith saves this selection to the game folder automatically. Changing the milestone creates a separate plan.</p>'+
-    (target?`<label class="flex planner-option"><input id="plan-goal" type="checkbox" ${plannerSettings.get(b.id)!==false?'checked':''}> Include Eviscerate from level 41</label>`:'')+
+ dialog('PoE2 planner file', '<p class="hint">Preview your selection. Save to PoE2 writes a new file or reuses an identical one.</p>'+
+    (target?`<label class="flex planner-option"><input id="plan-goal" type="checkbox" ${prefs().goalGem?'checked':''}> Include Eviscerate from level 41</label>`:'')+
     '<div id="plan-body" aria-live="polite"></div>',true);
  const host=$('#plan-body');
  let revision=0;
- async function refresh(){
+ async function refresh(install=false){
    const seq=++revision;
-   const body={...meta,goal:!!$('#plan-goal')?.checked,autoInstall:true};
-   if(target)plannerSettings.set(b.id,body.goal);
+   const body={...meta,goal:!!$('#plan-goal')?.checked,autoInstall:install};
    host.textContent='Matching passive and gem IDs in Path of Building 2…';
    try{
     const p=await api('planner',body);
     if(!host.isConnected||revision!==seq)return;
-    if(!ids){
+    if(!ids&&p.placement){
       rememberFiles(b,{planner:p.placement});
       const status=$('.plan-summary .file-status');
       if(status)status.outerHTML=fileStatus(receiptFor(b));
     }
-    host.innerHTML=fileStatus({planner:p.placement})+
+    host.innerHTML=(p.placement?fileStatus({planner:p.placement}):'')+
       '<section class="ref planner-result"><h3>'+esc(p.summary)+'</h3>'+
       '<details><summary>Inspect planner JSON</summary><pre>'+esc(p.content)+'</pre></details></section>'+
-      (p.placement.error?'<p>Save the download to <b>Documents / My Games / Path of Exile 2 / BuildPlanner</b>.</p>':'')+
-      '<div class="actions wrap">'+btn('plan-download','Download .build','export')+(p.placement.error?btn('plan-retry','Retry save','refresh'):'')+btn('close','Done','check','solid')+'</div>';
+      (p.placement?.error?'<p>Save the download to <b>Documents / My Games / Path of Exile 2 / BuildPlanner</b>.</p>':'')+
+      '<div class="actions wrap">'+btn('plan-download','Download .build','export')+(!p.placement||p.placement.error?btn('plan-retry',p.placement?'Retry save':'Save to PoE2','export'):'')+btn('close','Done','check','solid')+'</div>';
     $('[data-act=plan-download]').onclick=()=>saveFile(p.filename,p.content,'application/octet-stream');
-    if(p.placement.error)$('[data-act=plan-retry]').onclick=refresh;
+    if(!p.placement||p.placement.error)$('[data-act=plan-retry]').onclick=()=>refresh(true);
    }catch(e){if(host.isConnected&&revision===seq)host.textContent=e.message}
  }
- if(target)$('#plan-goal').onchange=refresh;
+ if(target)$('#plan-goal').onchange=()=>refresh();
  await refresh();
 }
 
@@ -336,11 +344,15 @@ function main(installFilter=false){
  $('.frame').classList.toggle('tree-page',section==='tree');
  syncPanes();
  const b=build();
- if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
- const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['discoveries','Discoveries','search'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ if(state.recoveryRequired){
+   $('#main').innerHTML='<section class="ref"><h2>Recover your library</h2><p>Your main save could not be read. Review the previous copy before restoring it. Sync is paused.</p>'+btn('backup','Review backup','hist','solid')+'</section>';
+   return;
+ }
+ if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn("backup","Restore last save","hist")}${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
+ const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['discoveries','Discoveries','search'],['equipment','Compare gear','shield'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
  const progress=checks.progress();
  const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
-  discoveries:b=>discoveries(b,{...progress,files:receiptFor(b),plan:planSummary(b)}),
+  equipment,discoveries:b=>discoveries(b,{...progress,preferences:prefs(),files:receiptFor(b),plan:planSummary(b)}),
   sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
  $('#main').innerHTML=`<header class="banner">
  <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
@@ -349,6 +361,7 @@ function main(installFilter=false){
  <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
  <div class="canvas">${views[section](b)}</div>`;
  syncPanes();
+ if(section==='equipment')bindEquipment($('.canvas'),b,b.preferences,options=>act('configure',{options}).catch(e=>notify(e.message)));
  if(section==='tree')void mountTree(b);
  if(section==='filter'&&canFilter(b))void loadFilter(installFilter);
 }
@@ -431,6 +444,8 @@ function download(json) {
 }
 
 async function action(a,v) {
+ if(['research','retry','review-character','explore-news','cli-review'].includes(a)&&state?.preferences?.cloud===false)throw new Error('Live searches are off. Enable Codex in Settings.');
+ if(state?.recoveryRequired&&!['backup','close','help','toggle-library','close-panes'].includes(a))throw new Error('Review the backup first.');
  if(a==='stop'){checks.stop();return}
  if(a==='close'){modal.close();return}
  if(checks.busy&&!['tab','download-filter','retry-filter','toggle-library','close-panes'].includes(a))throw new Error('Finish or stop the current request first.');
@@ -440,6 +455,27 @@ async function action(a,v) {
    await act(op,data);modal.close();render(reset);if(msg)notify(msg);
  }
  switch(a){
+  case 'settings':case 'setup':{
+    if(!b)throw new Error('Choose a build first.');
+    const tools={dialog,modal,save:async data=>{
+      try{
+        await act('configure',data);
+        if(!data.setup)restoredPause=false;
+        syncLabel=restoredPause?'PoB2 sync paused':prefs().sync?'PoB2 sync on':'PoB2 sync off';
+        modal.close();render();notify(data.setup?'Goal saved.':'Settings saved.');
+      }catch(error){notify(error.message)}
+    }};
+    if(a==='settings')openSettings(b,prefs(),tools);else openSetup(b,tools);
+    break;
+  }
+  case 'backup':
+    if(state.builds.some(x=>window.hasTreeDraft?.(x.id)))throw new Error('Save or discard unsaved tree edits first.');
+    await showRecovery({version:state.version,api,dialog,modal,notify,restore:async token=>{
+      const result=await act('restoreBackup',{token});
+      restoredPause=true;syncLabel='PoB2 sync paused';
+      choose(result.id);fileReceipts.clear();modal.close();render(true);notify('Library restored. Sync paused until you save Settings or restart. Game files unchanged.');
+    }});break;
+  case 'log-trial':openExperiment(b,v,{dialog,modal,act,render,notify});break;
   case 'toggle-library':libraryOpen=true;syncPanes();$('#side [data-act=close-panes]')?.focus();break;
   case 'close-panes':closePanes(true);break;
   case 'apply-picks':case 'undo-picks':{
@@ -455,7 +491,7 @@ async function action(a,v) {
   case 'apply-idea':{
     if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
     const index=Number(v);
-    confirmAction('Apply to plan?',`Add compatible passives from “${b.news.ideas[index].title}” to your saved plan and regenerate the PoE2 planner and loot filter. Equipment, skills and imported passives stay unchanged.`,'Apply to plan',async()=>{
+    confirmAction('Apply to plan?',`Add compatible passives from “${b.news.ideas[index].title}” to your saved plan${prefs().autoExport?' and save both PoE2 files':' without writing game files'}. Equipment, skills and imported passives stay unchanged.`,'Apply to plan',async()=>{
       const result=await act('applyIdea',{index,date:b.news.date,settings:exportSettings(b.id)});
       modal.close();render();$('#idea-receipt')?.focus();notify(result.planUpdate.message);
     });
@@ -485,7 +521,7 @@ async function action(a,v) {
     if(v==='filter'&&!canFilter(b))return;
     if(v===section)return;
     $('#toast').hidden=true;
-    section=v;main(v==='filter');
+    section=v;main();
     $('.tabs .current')?.focus({preventScroll:true});
     if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
     else $('.tabs')?.scrollIntoView({block:'start'});
@@ -530,10 +566,10 @@ async function action(a,v) {
   case 'import':$('#import').click();break;
   case 'help':dialog('How to use Buildsmith',`<h3>1. Start with your character</h3>
  <p>Import a character in Path of Building 2. Buildsmith checks PoB2’s last character response and linked XML saves every few seconds. For the first import of a saved build, choose My characters. If you edit the setup, use Refresh to compare it before syncing. Reviews use the imported setup and your goal. Duplicate a build to experiment separately.</p>
- <h3>2. Improve my build</h3><p>Codex checks current player builds, ranks upgrades and adds compatible adjacent passives to your saved plan. Review the changes or undo them in Discoveries. Find player builds runs a separate advice-only search.</p>
+ <h3>2. Improve my build</h3><p>Codex checks current player builds, ranks upgrades and previews compatible passives. You can enable automatic changes in Settings. Review the changes or undo them in Discoveries. Find player builds runs a separate advice-only search.</p>
  <h3>3. Compare and adapt</h3><p>Use Save tip to notes to review a player’s advice before adding it. Sources also accepts Path of Building 2 exports and labeled text. Select a source to compare or copy specific fields. History lets you undo a change.</p>
- <h3>4. Save game files</h3><p>Save plan writes both the planner and loot filter. Save .build to PoE2 writes the selected allocation. Opening Loot filter or changing either selector writes that filter. Choose each saved version inside PoE2.</p>
- <h3>5. Explore game news</h3><p>Choose What changed? for patch impact or What am I missing? for new player strategies. Expand the evidence to check sources or create an experimental copy. Apply to plan adds compatible passives and updates both game files. Undo plan changes restores the previous plan.</p>
+ <h3>4. Save game files</h3><p>Preview the planner or loot filter, then save the file you want. Settings can save both when your plan changes. Choose each saved version inside PoE2.</p>
+ <h3>5. Explore game news</h3><p>Choose What changed? for patch impact or What am I missing? for new player strategies. Expand the evidence to check sources or create an experimental copy. Apply to plan adds compatible passives. Undo restores the prior plan. Save files separately unless automatic saving is on.</p>
  <p class="hint">Buildsmith stores planning notes. It cannot control games, simulate damage or validate in-game requirements.</p>
  <p class="hint">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>`);break;
  }
@@ -553,8 +589,8 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.setting){
     const options={focus:$('#filter-focus').value,stage:$('#filter-stage').value};
-    filterSettings.set(active,options);
-    await loadFilter();return;
+    await act('configure',{options});
+    await loadFilter(false);return;
   }
   if(!['import','raw-file'].includes(t.id)||!t.files?.length)return;
   const f=t.files[0];t.value='';
@@ -590,9 +626,11 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!modal.open&&$('.drawer-open')){e.preventDefault();closePanes(true);return}
 });
-let syncing=false,syncLabel='Checking PoB2…';
+let restoredPause=false,syncing=false,syncLabel='Checking PoB2…';
 async function syncPoB(first=false){
- if(syncing||checks.busy||modal.open||!state||section==='tree'||keepDraft())return;
+ if(restoredPause)return;
+ if(!state||state.recoveryRequired||!prefs().sync){syncLabel='PoB2 sync off';return}
+ if(syncing||checks.busy||modal.open||section==='tree'||section==='equipment'||keepDraft())return;
  syncing=true;
  try{
    const version=state.version;

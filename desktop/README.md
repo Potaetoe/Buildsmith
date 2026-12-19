@@ -31,7 +31,7 @@ $test = Start-Process -FilePath .\Buildsmith.exe -ArgumentList '--smoke-test' -P
 $test.ExitCode
 ```
 
-Exit code 0 means WebView2 rendered the library, character area and both guided checks without a chat interface in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
+Exit code 0 means WebView2 rendered the library, character area and the guided checks without a chat interface in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
 
 ## Package Windows x64
 
@@ -58,6 +58,7 @@ Give each module one reason to change. Import the module that owns a capability 
 | Codex detection or launch | `codex-install.mjs` for availability, `agent.mjs` for execution |
 | Search results | `search-events.mjs` for CLI records, `source-links.mjs` for URL validation |
 | Review or news contract | The matching `-job.mjs` builds input and `-report.mjs` validates output |
+| Preferences and local coaching | `preferences.mjs`, `experiments.mjs`, `settings.js`, `coach.js` and `equipment.js` |
 | Character and plan changes | `character-import.mjs`, `build-review.mjs`, `build-ideas.mjs` and `plan-history.mjs` own their respective operations |
 | File generation and placement | `game-exports.mjs` coordinates planner and filter exports, `game-files.mjs` owns placement |
 | Browser workflows | `characters.js` for imports, `checks.js` for searches, `updates.js` for installer actions |

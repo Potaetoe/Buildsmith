@@ -7,6 +7,8 @@ import * as reports from '../public/reports.js';
 
 import {createChecks} from '../public/checks.js';
 import {createUpdates} from '../public/updates.js';
+import * as setup from '../public/settings.js';
+import * as coaching from '../public/coach.js';
 import * as characters from '../public/characters.js';
 
 const read=file=>readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
@@ -87,7 +89,7 @@ test('guided checks work without chat and lead with the answer and evidence',asy
     main=render=()=>{};
     act=async(op,data)=>calls.push({op,...data});
     ({discoveries,overview,action})`,{
-    ...views,...reports,...characters,createChecks,createUpdates,URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    ...views,...reports,...characters,...setup,...coaching,createChecks,createUpdates,URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     setInterval(){},clearInterval(){},document:{querySelector:()=>({value:'Draft',scrollIntoView(){}}),addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });
@@ -148,7 +150,7 @@ test('source changes open directly and guided reviews never submit a draft or co
     ]}]};
     act=async(op,data)=>calls.push({op,...data});
     ({action,reviewFields,build})`,{
-    ...views,...reports,...characters,createChecks,createUpdates,calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    ...views,...reports,...characters,...setup,...coaching,createChecks,createUpdates,calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     clearInterval(){},document:{querySelector:s=>s==='#modal'?modal:{scrollIntoView(){}},addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });
@@ -164,7 +166,7 @@ test('source changes open directly and guided reviews never submit a draft or co
   await ui.action('research');
   await ui.action('review-character');
   assert.deepEqual(JSON.parse(JSON.stringify(calls)),[false,true].map(characterReview=>({
-    op:'research',confirmCloud:true,characterReview,keepDraft:false,settings:{goal:true}
+    op:'research',confirmCloud:true,characterReview,keepDraft:false,settings:{focus:'auto',stage:'auto',goal:true,autoExport:false}
   })));
 });
 

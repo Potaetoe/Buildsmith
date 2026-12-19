@@ -6,8 +6,18 @@ Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from 
 
 1. Use **Buildsmith-Setup-x64.msi** from [GitHub Releases](https://github.com/Potaetoe/Buildsmith/releases/latest) or a local build. Close older copies of Buildsmith, run the installer and open **Buildsmith** from Start. This unsigned Windows x64 build includes Node.js and the WebView2 SDK components. It requires the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). See [desktop setup](https://github.com/Potaetoe/Buildsmith/blob/main/desktop/README.md) for local builds.
 2. If a recent PoB2 character response is available, the character appears automatically. Verify the source date. Otherwise choose **My characters → Open PoB2**. In PoB2 open **Import/Export Build**, authorize with Path of Exile if prompted, choose your league and character and import **Passive Tree and Jewels** and **Items and Skills**.
-3. Return to Buildsmith. Choose **Rescan** and select your character. **Save only** keeps the import local. **Import & update plan** or **Refresh & update plan** saves the import and starts a live review.
-4. From **Overview**, choose **What changed?** or **What am I missing?**. Both checks leave your plan alone. For a broader review that can update your saved passive plan automatically, choose **Improve my build**.
+3. Return to Buildsmith. Choose **Rescan** and select your character. **Save only** keeps the import local. **Import & review** or **Refresh & review** saves the import and starts a live review.
+4. From **Overview**, choose **What changed?** or **What am I missing?**. Both checks leave your plan alone. Choose **Improve my build** to preview changes.
+
+## Start for free
+
+Open the sample or choose **Set my goal**. Pick a goal or write your own. Tell Buildsmith which skills you use for packs and bosses. New automatic imports start without the sample goal.
+
+- **Quick check** reads saved values on this PC. Verify old totals in the game. Use **Log a test** to track a change or **Did this help?** to rate a tip.
+- **Equipment** compares English item text against a saved slot. Choose a priority and review both gains and losses. These are item values. They cannot predict total damage or whether the item is safe to equip.
+- **Settings** controls PoB2 sync, on-demand Codex access and one follow-up for repeat ideas. These start on. Turn off live checks for local planning. Sharing results of linked trials, applying compatible passives and saving game files automatically each start off. Custom trials, measurements and private trial notes remain local.
+- Each build has its own quick check focus, gear priority, filter focus and stage. For an Eviscerate goal you can switch off the level 41 planner milestone.
+- **Restore last save** previews the previous library for all builds. Restoring leaves game files alone and pauses sync until you save Settings or restart. A single previous save is for recovery. Keep separate backups for longer history.
 
 ## What can I try next?
 
@@ -39,7 +49,7 @@ The checksum detects an incomplete or altered download. The installer does not c
 
 **Check Codex** in the library checks the CLI installation, account status and capabilities without a model call. **Improve my build** starts one live Codex request. It asks for current player examples, ranked upgrades, a practical test and up to three adjacent passive choices. The report shows the sources and search count. A failed search preserves the previous report.
 
-Buildsmith checks the suggested IDs against the installed PoB2 tree. Compatible additions are merged into your saved plan without refunding points or changing your imported character. The summary explains what was added, skipped or left unchanged. Unsaved tree edits and conflicting plans are protected. **Apply to plan** can reuse eligible suggestions from a previous live review without a new search. **Undo plan changes** restores the previous allocation while that review still matches the plan. Earlier exports remain on disk.
+Buildsmith checks the suggested IDs against the installed PoB2 tree. When accepted, compatible additions are merged into your saved plan without refunding points or changing your imported character. The summary explains what was added, skipped or left unchanged. Unsaved tree edits and conflicting plans are protected. **Apply to plan** can reuse eligible suggestions from a previous live review without a new search. **Undo plan changes** restores the previous allocation while that review still matches the plan. Earlier exports remain on disk.
 
 Choose **Find player builds** for advice without changing your passive plan. A dated campaign guide is distinguished from a live CLI result.
 
@@ -51,11 +61,11 @@ Open **Passive tree** on an imported PoE2 character. Buildsmith reads the graph,
 
 Use **Compare** to switch between your current character, a saved plan, suggestions and available earlier imports. In your plan, click an adjacent node to add it and right-click to refund. The app checks connectivity and exclusive choices. It does not spend points, automatically find paths, calculate DPS or verify every in-game requirement. Verify weapon sets, available points, jewel exceptions and variant selections in PoB2. A change involving a selectable attribute is a written recommendation until you choose it in game.
 
-**Save plan** keeps your target in Buildsmith and updates both game files. Select **Apply to plan** to accept an earlier Codex review or **Save suggestion** to use an included campaign suggestion. As you reimport, points you have taken disappear from the outstanding additions. Newly allocated points are retained when possible. Conflicts are flagged for comparison. Sync pauses while the tree is open to keep the displayed snapshot stable. Switch back to Overview to refresh. The full desktop library retains tree plans and their history. Individual JSON plan backups cover editable fields and sources only.
+**Save plan** keeps your target in Buildsmith. Automatic file saving is optional. Select **Apply to plan** to accept an earlier Codex review or **Save suggestion** to use an included campaign suggestion. As you reimport, points you have taken disappear from the outstanding additions. Newly allocated points are retained when possible. Conflicts are flagged for comparison. Sync pauses while the tree is open to keep the displayed snapshot stable. Switch back to Overview to refresh. The full desktop library retains tree plans and their history. Individual JSON plan backups cover editable fields and sources only.
 
-## Automatic game files
+## Game files
 
-A successful character review with a compatible tree, applying or undoing a review, and saving a tree plan all generate both files. If the passives are already planned, a new review can still update your gear and skill information. A background sync never generates files. Buildsmith uses the Windows Documents location and checks local OneDrive locations as a fallback.
+With automatic file saving enabled, saving a plan or applying or undoing compatible changes can write both files. A background sync never generates files. Buildsmith uses the Windows Documents location and checks local OneDrive locations as a fallback.
 
 | File | Destination under Documents | How to use it |
 | --- | --- | --- |
@@ -64,7 +74,7 @@ A successful character review with a compatible tree, applying or undoing a revi
 
 Buildsmith creates the planner subfolder inside an existing game folder as needed. It reuses identical files and preserves older or edited files. Expand the save result for paths, names and warnings. If the folder is unavailable, launch PoE2 once and reopen Buildsmith. You can retry or download the files separately. No game settings are changed.
 
-**Save .build to PoE2** on Overview uses the saved target, or the character if there is no target. On **Passive tree** it writes the selected comparison. Review the passive count, skill links, equipment hints and warnings. For an Eviscerate goal, the level 41 milestone is enabled by default. Changing it creates a separate version. The milestone and loot filter choices apply to the current session. Granted skills and unsupported mappings are reported. The planner cannot represent a third weapon set.
+**Preview .build** on Overview uses the saved target, or the character if there is no target. On **Passive tree** it previews the selected comparison. Review the passive count, skill links, equipment hints and warnings. For an Eviscerate goal, the level 41 milestone is enabled by default. Changing it creates a separate version. Set planner and filter defaults in Settings. Granted skills and unsupported mappings are reported. The planner cannot represent a third weapon set.
 
 **Compare .build** loads the passives from another planner file at your selected target level. Your character's skills, equipment and weapon sets stay separate. Review differences before saving. Incomplete imports are rejected.
 
@@ -72,7 +82,7 @@ The export uses [GGG’s experimental version 1 format](https://www.pathofexile.
 
 ## How sync works
 
-Outside the tree view, Buildsmith checks PoB2 locally at startup, on focus and about every four seconds. It pauses while a dialog or Codex request is active. It does not poll GGG. To update from the game, reimport the character in PoB2. Buildsmith uses the newest single-character response that PoB2 writes to its installation directory. Other PoB2 requests can replace this temporary file. A list alone has insufficient data for a gear review. Import one character at a time and let it appear in the sidebar before switching. If unavailable, save with **Ctrl+S** and choose the XML under **My characters**.
+With sync enabled and outside the tree and equipment views, Buildsmith checks PoB2 locally at startup, on focus and about every four seconds. It pauses while a dialog or Codex request is active. It does not poll GGG. To update from the game, reimport the character in PoB2. Buildsmith uses the newest single-character response that PoB2 writes to its installation directory. Other PoB2 requests can replace this temporary file. A list alone has insufficient data for a gear review. Import one character at a time and let it appear in the sidebar before switching. If unavailable, save with **Ctrl+S** and choose the XML under **My characters**.
 
 - Standard folders are `%APPDATA%\Path of Building Community (PoE2)` and `Documents\Path of Building (PoE2)\Builds`, including OneDrive Documents. For portable installations set `BUILDSMITH_POB2_HOME` to the trusted PoB2 install directory and `BUILDSMITH_POB2_DIR` to the saved builds directory before launching. The Open PoB2 button starts the installed executable in the installation directory.
 - Selecting a listed XML save links that file. Save over the same file in PoB2 to sync it. **File or code** imports a one-time snapshot. A planned XML can differ from the game character. Imported PoB2 configuration totals reflect the saved conditions. The app does not run the calculation engine.
@@ -112,7 +122,7 @@ Select a character and open **Discoveries → More searches → Find player buil
 
 ## Make a PoE2 loot filter
 
-Opening **Loot filter** saves a filter automatically. Changing either selector generates and saves the new selection. Automatic weapon selection reads your current skills first, followed by gear, rotation and goals. The campaign preset uses your recorded level to prioritize nearby two-handed sword bases. Endgame starts at level 65 by default. Change either selector if your character is progressing differently.
+Opening **Loot filter** or changing either selector gives a preview. Save explicitly to write the file. Automatic weapon selection reads your current skills first, followed by gear, rotation and goals. The campaign preset uses your recorded level to prioritize nearby two-handed sword bases. Endgame starts at level 65 by default. Change either selector if your character is progressing differently.
 
 - A **red triangle** marks current or upcoming two-handed sword bases and rare two-handed swords.
 - A **pink star** flags unique Sanctuary Swords for a possible Greentusk and level 11 or higher uncut skill gems for Eviscerate.
@@ -133,7 +143,7 @@ The web runner requires a completed search event from Codex. When the CLI suppli
 
 ## Interface conventions
 
-All six sections use one navigation order, shared headings, action styles, keyboard focus, spacing and status colors. Define theme values once in `public/style.css` and reuse them in the tree canvas. Keep the same name for an action in every view. Cover additions in `test/design.test.mjs`.
+All sections use one navigation order, shared headings, action styles, keyboard focus, spacing and status colors. Define theme values once in `public/style.css` and reuse them in the tree canvas. Keep the same name for an action in every view. Cover additions in `test/design.test.mjs`.
 
 Lay out panels by available space. The library becomes a drawer as the window narrows. Controls wrap, short windows scroll and the tree resizes with its panel and display scale. Test narrow, wide, tall and short windows at multiple scale factors. See [Fluent design tokens](https://fluent2.microsoft.design/design-tokens), [Windows responsive design](https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design) and [consistent navigation](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation).
 

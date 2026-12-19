@@ -318,3 +318,11 @@ kbd{padding:1px var(--xs);border:1px solid var(--edge);border-radius:var(--xs);f
  #compact strong{display:none}
  .brand{font-size:var(--subtitle)}
 }
+
+.welcome{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--md);border-left:3px solid var(--gold)}
+.welcome>div:first-child{flex:1 1 260px;overflow-wrap:anywhere}
+.welcome p{margin-bottom:0}
+.pref{display:flex;align-items:center;gap:var(--md);margin-block:var(--md);cursor:pointer}
+.pref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 var(--lg)}
+#preferences h3{margin-block:var(--lg) var(--sm)}
+#preferences .actions{position:sticky;bottom:0;background:var(--panel);padding:var(--md)}

@@ -131,10 +131,10 @@ function mount(root,graph,options){
       <div class="pt-actions">
         <button type="button" data-act="import-plan">Compare .build</button>
         ${control('reset','Discard unsaved changes','reset','Discard')}
-        ${control('export','Save .build to PoE2','download','Save .build to PoE2')}
+        ${control('export','Preview .build','download','Preview .build')}
         <button type="button" data-pt="save" class="solid">Save plan</button>
       </div>
-    </div><p class="hint">Save plan updates both PoE2 files. Save .build to PoE2 exports only the selected allocation.</p></header>
+    </div><p class="hint">${options.autoExport?'Saving updates the planner and filter.':'Saving updates only your plan.'} Preview .build to export the selected allocation.</p></header>
     <div id="tree-receipt"></div>
     <div class="pt-tools">
       <div class="pt-mode"><label for="pt-comparison">Compare</label><select id="pt-comparison" aria-label="Compare passive trees"></select></div>
@@ -247,8 +247,8 @@ function mount(root,graph,options){
     if(n)nodeFacts(details,n);
     else{
       const heading=mode==='proposal'?(external?'Imported plan':(proposal.label||'Codex suggestion').split(' · ')[0]):mode==='plan'?'Your next upgrade':'Since the earlier snapshot';
-      const note=mode==='proposal'?(fromReview?'Apply these Codex picks to your plan and save both PoE2 files. You can undo this change.':'Select a change to locate it. Save to replace your plan and update both PoE2 files.'):
-        mode==='plan'?'Select a node to inspect it. Save plan updates the PoE2 files.':'Choose a change below to inspect it. This view is read-only.';
+      const note=mode==='proposal'?(fromReview?'Apply these Codex picks to your plan. You can undo this change.':'Select a change to locate it. Save to replace your plan.'):
+        mode==='plan'?'Select a node to inspect it. Save plan keeps a copy of your changes.':'Choose a change below to inspect it. This view is read-only.';
       details.append(el('strong','',heading),el('p','',note));
     }
     details.scrollTop=0;
@@ -362,7 +362,7 @@ function mount(root,graph,options){
         saved.clear();for(const id of ids)saved.add(id);
         draft=new Set(saved);mode='plan';
         const failed=Object.values(files||{}).some(f=>f.error);
-        message(failed?'Plan saved. Check the file placement warning.':'Plan saved. Both PoE2 files are ready.',!failed);
+        message(failed?'Plan saved. Check the file placement warning.':Object.keys(files||{}).length?'Plan saved. Both PoE2 files are ready.':'Plan saved. Game files are unchanged.',!failed);
       }
     }catch(error){
       message(error.message||'The plan could not be saved.');

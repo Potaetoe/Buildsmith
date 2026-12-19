@@ -335,7 +335,7 @@ test('campaign report matches actual gear, follows PoE2 level gates and retains 
     {name:'Physical Damage',values:[['80-120',0]]},{name:'Attacks per Second',values:[['1.35',0]]}
   ]}];
   await app.put(app.cache,response({equipment}));
-  const first=await app.roster('sync');
+  const first=await app.save(await app.preview((await app.list())[0].key),app.state.builds[0].id);
   const b=app.build(first.id);
   assert.match(b.goal,/Eviscerate/);
   assert.equal(b.research.origin,'campaign');
@@ -348,6 +348,7 @@ test('campaign report matches actual gear, follows PoE2 level gates and retains 
   assert.equal(app.build(first.id).research.profile.level,'35');
   await app.put(app.cache,response({id:'other',name:'Other',level:41,equipment}));
   const second=await app.roster('sync');
+  assert.doesNotMatch(app.build(second.id).goal,/Eviscerate/);
   assert.equal(app.build(second.id).research,undefined);
 });
 
@@ -379,4 +380,16 @@ test('missing linked saves are skipped together and can be found again after res
   const result=await app.roster('sync');
   assert.equal(result.updated,2);
   assert.deepEqual(result.state.builds.filter(b=>b.character).map(b=>b.level).sort(),['25','31']);
+});
+
+test('settings persist across restarts and reject invalid changes atomically',async t=>{
+  const app=await open(t);
+  const id=app.state.builds[0].id;
+  const act=(options,reject=false,op='configure')=>app.request('action',{op,id,options,version:app.state.version},reject);
+  await act({cloud:false,autoExport:false,gearPriority:'defence',stage:'endgame'});
+  await app.restart();
+  assert.equal(app.state.preferences.cloud,false);
+  assert.equal(app.build(id).preferences.gearPriority,'defence');
+  for(const invalid of [{cloud:true,stage:'unknown'},{autoApply:1},{constructor:'a'},{other:true}])await act(invalid,true);
+  for(const op of ['news','research'])await act({},true,op);
 });

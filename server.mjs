@@ -17,6 +17,7 @@ const assets={
   '/':'text/html','/style.css':'text/css','/tree.css':'text/css',
   '/app.js':'text/javascript','/tree.js':'text/javascript','/views.js':'text/javascript','/reports.js':'text/javascript',
   '/characters.js':'text/javascript','/checks.js':'text/javascript','/updates.js':'text/javascript',
+  '/equipment.js':'text/javascript','/coach.js':'text/javascript','/settings.js':'text/javascript',
   '/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'
 };
 const postRoutes=new Set([...treeRoutes,'/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters']);
@@ -96,6 +97,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(path==='/api/characters')return send(200,await roster.handle(data,db,signal));
       if(treeRoutes.has(path))return send(200,await files.tree(path,data,signal));
       if(path==='/api/filter'||path==='/api/install-filter')return send(200,files.filter(path,data));
+      if(busy&&data.op==='restoreBackup')return send(409,{error:'Stop research before restoring.'});
       const researching=data.op==='news'||data.op==='research';
       if(researching && busy) return send(409,{error:'A build check is already in progress.'});
       if(researching) busy=true;

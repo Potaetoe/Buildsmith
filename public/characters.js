@@ -2,7 +2,7 @@ import {esc,fields,icon,btn,date,rows} from './views.js';
 import {staleReport} from './reports.js';
 
 const characterSource=c=>c.fromGame?'GGG via PoB2':c.source==='file'?'PoB2 export':'PoB2 save';
-const reviewNotice=()=>`Updating your plan uses your Codex allowance. Codex searches with your imported setup, rotation, previous discoveries and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
+const reviewNotice=p=>p?.cloud===false?'Live checks are off.':'Review uses your Codex allowance with your setup, rotation, discoveries and goal. '+(p?.autoApply?'Compatible passives are applied.':'Preview changes before applying.')+(p?.autoExport?' Plan changes write both game files.':' Your files stay unchanged.');
 function characterCounts(c){
  return `<div class="character-counts">${[['equipment','Equipped'],['skills','Skill groups'],['passives','Passives']].map(([key,name])=>
   `<span><b>${esc(c.counts[key]??'—')}</b> ${name}</span>`).join('')}</div>`;
@@ -110,9 +110,9 @@ export async function openCharacters({$,modal,dialog,notify,characterAPI,state,a
    const note=changes.length?'Replaces '+changes.join(', ')+'. Missing values clear those fields. History keeps the previous version.':'These fields already match your plan.';
    $('#character-impact').innerHTML=match?
      `<p class="hint">${esc(note)} Your goal and notes stay in place.</p>`:
-     keep?`<label class="flex"><input type="checkbox" id="keep-goal" checked>Use the goal from ${esc(b.name)}</label><p class="hint goal-preview">${esc(b.goal)}</p>`:
+     keep?`<label class="flex"><input type="checkbox" id="keep-goal">Use the goal from ${esc(b.name)}</label><p class="hint goal-preview">${esc(b.goal)}</p>`:
        '<p class="hint">Your existing builds stay separate. You can add a goal from the new overview.</p>';
-   $('#character-actions').innerHTML=actionButton('save','Save only','check')+actionButton('review',match?'Refresh & update plan':'Import & update plan','spark','solid');
+   $('#character-actions').innerHTML=actionButton('save','Save only','check')+(state.preferences?.cloud===false?'':actionButton('review',match?'Refresh & review':'Import & review','spark','solid'));
  }
  async function preview(input,updateId=''){
    if(input.text!==undefined&&(!input.text.trim()||new Blob([input.text]).size>4*1024*1024))throw new Error('Choose a Path of Building export up to 4 MiB.');
@@ -134,7 +134,7 @@ export async function openCharacters({$,modal,dialog,notify,characterAPI,state,a
     ${linked.map(b=>`<option ${updateId===b.id?'selected':''} value="${esc(b.id)}">Update ${esc(b.name)}</option>`).join('')}
    </select></label>
    <div id="character-impact"></div>
-   <p class="hint review-notice">Save only keeps the snapshot on this PC. ${reviewNotice()}</p>
+   <p class="hint review-notice">Save only keeps the snapshot on this PC. ${reviewNotice(state.preferences)}</p>
    <div class="actions wrap" id="character-actions"></div>`;
    destination();modal.scrollTop=0;
  }

@@ -50,7 +50,7 @@ try {
         'lib\agent.mjs','lib\codex-install.mjs','lib\search-runner.mjs','lib\search-events.mjs','lib\source-links.mjs',
         'lib\research.mjs','lib\research-fields.mjs','lib\research-job.mjs','lib\research-report.mjs',
         'lib\news.mjs','lib\news-job.mjs','lib\news-schema.mjs','lib\news-report.mjs','lib\patch-index.mjs',
-        'lib\workspace.mjs','lib\library-store.mjs','lib\starter.json','lib\commands.mjs',
+        'lib\preferences.mjs','lib\experiments.mjs','lib\workspace.mjs','lib\library-store.mjs','lib\starter.json','lib\commands.mjs',
         'lib\discoveries.mjs','lib\novelty.mjs','lib\future-techniques.mjs',
         'lib\build-profile.mjs','lib\build-sources.mjs','lib\build-ideas.mjs','lib\build-review.mjs',
         'lib\campaign-report.mjs','lib\research-records.mjs','lib\character-import.mjs',
@@ -58,7 +58,7 @@ try {
         'lib\upgrades.mjs','lib\plan-history.mjs','lib\planner.mjs','lib\filter.mjs',
         'lib\game-files.mjs','lib\game-exports.mjs','lib\desktop-access.mjs',
         'lib\updates.mjs','lib\desktop-updates.mjs',
-        'public\app.js','public\views.js','public\reports.js','public\characters.js','public\checks.js',
+        'public\equipment.js','public\coach.js','public\settings.js','public\app.js','public\views.js','public\reports.js','public\characters.js','public\checks.js',
         'public\updates.js','public\index.html','public\mark.svg','public\ridge.svg','public\style.css',
         'public\tree.css','public\tree.js'
     )
