@@ -288,6 +288,10 @@ test('impact checks separate confirmed releases from community reports and stale
   assert.equal(result.lastImpact,result.date);
   assert.deepEqual(result.answerIds,[0]);
   assert.match(cli.calls[0].input,/Did a patch affect this build/);
+  assert.match(cli.calls[0].input,/Stop once the evidence supports one concise decision/);
+  const context=JSON.parse(cli.calls[0].input.split('\n\n').at(-1));
+  assert.deepEqual(Object.keys(context.patchIndex),['changes']);
+  assert.ok(!('previous' in context));
   assert.match(cli.calls[0].input,/Maxroll/);
   assert.doesNotMatch(cli.calls[0].input,/HIDDEN-/);
   cli.result.sources[0].supersededBy='Later update';
@@ -319,6 +323,8 @@ test('technique results need a player source, a concrete difference and an appli
   assert.equal(r.ideas[0].difference,idea.difference);
   assert.equal(r.ideas[0].rule,idea.rule);
   assert.match(cli.calls[0].input,/Which practical technique/);
+  assert.match(cli.calls[0].input,/Return at most one supported idea/);
+  assert.doesNotMatch(cli.calls[0].input,/patchIndex|"previous"|Enumerate every/);
   for(const invalid of [{applicability:'unknown'},{origin:'experiment'},{difference:''},{rule:''},{sourceIds:[0]},{sourceIds:[1,99]}]){
     cli.result.ideas=[{...idea,...invalid}];
     assert.equal((await run()).verdict,'no-match');

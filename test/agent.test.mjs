@@ -11,22 +11,24 @@ import { researchJob } from '../lib/research.mjs';
 const answer = {answer:'Test'};
 function run(gear='', signal=new AbortController().signal) {
   const job=researchJob({build:{gear}});
-  return runCodex(job.prompt,signal,job.system,job.schema);
+  let output='';
+  return runCodex(job,signal,chunk=>{output+=chunk}).then(()=>output);
 }
 
-function fakeCodex(t, { code = 0, diagnostic = '', onInput } = {}) {
+function fakeCodex(t, { code = 0, diagnostic = '', onInput, output = JSON.stringify(answer) } = {}) {
   const call = {};
   t.mock.method(fs, 'statSync', () => ({ isFile: () => true }));
   t.mock.method(childProcess, 'spawn', (exe, args, opts) => {
     Object.assign(call, { exe, args, opts, input: '', schema: JSON.parse(fs.readFileSync(join(opts.cwd, 'reply.json'))) });
     const child = new EventEmitter();
+    child.kill = signal => { call.killed = signal; };
     child.stdin = new PassThrough();
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     child.stdin.setEncoding('utf8').on('data', str => { call.input += str; });
     child.stdin.once('end', () => {
       onInput?.();
-      child.stdout.end(JSON.stringify(answer));
+      child.stdout.end(output);
       child.stderr.end(diagnostic);
       child.emit('close', code);
     });
@@ -58,5 +60,15 @@ test('cancelling in flight discards model results and removes the temporary sche
   const call = fakeCodex(t, { onInput: () => controller.abort() });
   await assert.rejects(run('',controller.signal), { name: 'AbortError' });
   assert.equal(call.opts.signal.aborted, true);
+  assert.ok(!fs.existsSync(call.opts.cwd));
+});
+
+test('oversized output is bounded in UTF-8 bytes before it reaches a consumer', async t => {
+  const call = fakeCodex(t, {output:'🎮'.repeat(3*1024*1024)});
+  let delivered = false;
+  const job = researchJob({build:{}});
+  await assert.rejects(runCodex(job,new AbortController().signal,()=>{delivered=true}), /could not complete/);
+  assert.equal(delivered,false);
+  assert.equal(call.killed,'SIGKILL');
   assert.ok(!fs.existsSync(call.opts.cwd));
 });

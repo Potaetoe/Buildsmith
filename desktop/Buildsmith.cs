@@ -190,6 +190,9 @@ internal sealed class Companion : Form
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
+            // The packaged server needs no inherited debugger or preload scripts.
+            info.EnvironmentVariables.Remove("NODE_OPTIONS");
+            info.EnvironmentVariables.Remove("NODE_PATH");
             info.EnvironmentVariables["BUILDSMITH_DOCUMENTS"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             info.EnvironmentVariables["BUILDSMITH_UPDATES"] = Launcher.Updates;
             if (Launcher.Smoke) {
@@ -231,27 +234,7 @@ internal sealed class Companion : Form
             await page.EnsureCoreWebView2Async(environment);
             if (stopping) return;
             var core = page.CoreWebView2;
-            var settings = core.Settings;
-            settings.IsStatusBarEnabled = false;
-            settings.AreDefaultContextMenusEnabled = false;
-            settings.AreDevToolsEnabled = false;
-            settings.AreHostObjectsAllowed = false;
-            settings.IsWebMessageEnabled = false;
-            settings.AreBrowserAcceleratorKeysEnabled = false;
-            settings.IsPasswordAutosaveEnabled = false;
-            settings.IsGeneralAutofillEnabled = false;
-            settings.IsSwipeNavigationEnabled = false;
-            core.NavigationStarting += (s, a) => { if (!Local(a.Uri)) a.Cancel = true; };
-            core.FrameNavigationStarting += (s, a) => { a.Cancel = true; };
-            core.NewWindowRequested += (s, a) => {
-                a.Handled = true;
-                Uri link;
-                if (!a.IsUserInitiated || !Uri.TryCreate(a.Uri, UriKind.Absolute, out link) || link.Scheme != Uri.UriSchemeHttps
-                    || link.UserInfo.Length != 0 || link.HostNameType != UriHostNameType.Dns || link.IsLoopback || !link.IsDefaultPort) return;
-                try { Process.Start(new ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true }); }
-                catch { MessageBox.Show(this, "Could not open this link in your default browser.", "Buildsmith"); }
-            };
-            core.PermissionRequested += (s, a) => { a.State = CoreWebView2PermissionState.Deny; };
+            ConfigureBrowser(core, startup);
             core.ProcessFailed += (s, a) => {
                 if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
                     a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
@@ -265,10 +248,36 @@ internal sealed class Companion : Form
         }
     }
 
-    private bool Local(string value) {
-        Uri uri;
-        return Uri.TryCreate(value, UriKind.Absolute, out uri) && uri.Scheme == site.Scheme && uri.Host == site.Host
-            && uri.Port == site.Port && uri.UserInfo == "";
+    private void ConfigureBrowser(CoreWebView2 core, Uri startup) {
+        var settings = core.Settings;
+        settings.IsStatusBarEnabled = false;
+        settings.AreDefaultContextMenusEnabled = false;
+        settings.AreDefaultScriptDialogsEnabled = false;
+        settings.AreDevToolsEnabled = false;
+        settings.AreHostObjectsAllowed = false;
+        settings.IsWebMessageEnabled = false;
+        settings.AreBrowserAcceleratorKeysEnabled = false;
+        settings.IsPasswordAutosaveEnabled = false;
+        settings.IsGeneralAutofillEnabled = false;
+        settings.IsSwipeNavigationEnabled = false;
+
+        // Only the one-time bootstrap and application root are top-level documents.
+        core.NavigationStarting += (s, a) => {
+            if (a.Uri != startup.AbsoluteUri && a.Uri != site.AbsoluteUri) a.Cancel = true;
+        };
+        core.FrameNavigationStarting += (s, a) => { a.Cancel = true; };
+        core.PermissionRequested += (s, a) => { a.State = CoreWebView2PermissionState.Deny; };
+        core.NewWindowRequested += OpenSource;
+    }
+
+    private void OpenSource(object sender, CoreWebView2NewWindowRequestedEventArgs args) {
+        args.Handled = true;
+        Uri link;
+        if (stopping || !args.IsUserInitiated || !Uri.TryCreate(args.Uri, UriKind.Absolute, out link)
+            || link.Scheme != Uri.UriSchemeHttps || link.UserInfo.Length != 0
+            || link.HostNameType != UriHostNameType.Dns || link.IsLoopback || !link.IsDefaultPort) return;
+        try { Process.Start(new ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true }); }
+        catch { MessageBox.Show(this, "Could not open this link in your default browser.", "Buildsmith"); }
     }
 
     private async void Loaded(object sender, CoreWebView2NavigationCompletedEventArgs args) {
@@ -278,7 +287,7 @@ internal sealed class Companion : Form
                 Error("The local desktop window could not load. " + args.WebErrorStatus);
             return;
         }
-        if (!Local(page.CoreWebView2.Source)) return;
+        if (page.CoreWebView2.Source != site.AbsoluteUri) return;
         if (args.HttpStatusCode >= 400) { Error("The desktop service rejected this window. Reopen Buildsmith."); return; }
         if (!Launcher.Smoke) { startupTimer.Stop(); Launcher.ExitStatus = 0; page.Focus(); return; }
         try {

@@ -8,7 +8,7 @@ import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {workspace} from '../lib/workspace.mjs';
 import {planData,validatedPlan} from '../lib/upgrades.mjs';
-import {readEvents,publicLink,validateResearch,researchJob,linkKey} from '../lib/research.mjs';
+import {readEvents,publicLink,validateResearch,researchJob,linkKey,runSearch} from '../lib/research.mjs';
 import {start} from '../server.mjs';
 import {prepareFixture} from '../test-support/fixture.mjs';
 
@@ -33,7 +33,8 @@ function cli(t,output=events(),code=0){
     let data='';
     c.stdin.setEncoding('utf8').on('data',part=>data+=part).on('end',()=>{
       calls.push({args,opts,data,format:JSON.parse(fs.readFileSync(join(opts.cwd,'reply.json')))});
-      c.stdout.end(output);
+      if(typeof output==='function')output(c.stdout,data);
+      else c.stdout.end(output);
       if(code)c.stderr.end('Access is denied secret-error-log');
       c.emit('close',code);
     });
@@ -41,6 +42,33 @@ function cli(t,output=events(),code=0){
   });
   return calls;
 }
+test('concurrent single-use searches isolate evidence and count split or repeated events once',async t=>{
+  const calls=cli(t,(stdout,input)=>{
+    const {build:{gear}}=JSON.parse(input.split('\n\n').at(-1));
+    const [search,answer,done]=events({gear}).split('\n');
+    const item=JSON.parse(search);
+    item.item.results=[{url:'https://poe2db.tw/us/'+gear}];
+    const record=JSON.stringify(item);
+    stdout.write(record.slice(0,7));
+    stdout.write(record.slice(7)+'\r\n'+record+'\n'+answer+'\n');
+    stdout.end(done);
+  });
+  await Promise.all(['Cleave','Slam'].map(async gear=>{
+    const counts=[];
+    const trace=await runSearch(researchJob({build:{gear}}),new AbortController().signal,
+      (_,count)=>counts.push(count));
+    assert.deepEqual(counts,[1]);
+    assert.equal(trace.searches,1);
+    assert.equal(trace.result.gear,gear);
+    assert.deepEqual([...trace.urls],['https://poe2db.tw/us/'+gear]);
+  }));
+  assert.equal(calls.length,2);
+  assert.notEqual(calls[0].opts.cwd,calls[1].opts.cwd);
+  for(const {args,opts} of calls){
+    assert.ok(args.includes('--ephemeral')&&!args.includes('resume'));
+    assert.ok(!fs.existsSync(opts.cwd));
+  }
+});
 test('one simulated character review writes its validated recommendations into the saved and native plan',async t=>{
   const fixture=await prepareFixture();
   t.after(fixture.cleanup);

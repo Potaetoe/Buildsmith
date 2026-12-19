@@ -14,7 +14,50 @@ import {filterOptions,generateFilter} from './lib/filter.mjs';
 import {desktopUpdates} from './lib/desktop-updates.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
-const assets={'/tree.css':'text/css','/tree.js':'text/javascript','/':'text/html','/style.css':'text/css','/app.js':'text/javascript','/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'};
+const assets={
+  '/':'text/html','/style.css':'text/css','/tree.css':'text/css',
+  '/app.js':'text/javascript','/tree.js':'text/javascript','/views.js':'text/javascript','/reports.js':'text/javascript',
+  '/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'
+};
+const treeRoutes=new Set(['/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner']);
+const postRoutes=new Set([...treeRoutes,'/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters']);
+const maxBodyBytes=34*1024*1024;
+
+async function readCommand(req){
+  const chunks=[];
+  let size=0;
+  for await(const chunk of req){
+    size+=chunk.length;
+    if(size>maxBodyBytes)throw Object.assign(new Error('File too large.'),{status:413});
+    chunks.push(chunk);
+  }
+  let data;
+  try { data=JSON.parse(Buffer.concat(chunks,size).toString('utf8')) }
+  catch { throw new Error('The submitted data is invalid.') }
+  if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Expected a Buildsmith command.');
+  return data;
+}
+
+// Exchange the launch URL once, before exposing any assets or API tokens.
+function desktopAccess(port){
+  let ticket='/desktop/'+randomBytes(32).toString('hex');
+  const cookie='bs_'+port+'='+randomBytes(32).toString('hex');
+  return {
+    path:ticket,
+    allow(req,res,send){
+      if(ticket&&req.method==='GET'&&req.url===ticket){
+        ticket=null;
+        res.writeHead(303,{Location:'/','Set-Cookie':cookie+'; Path=/; HttpOnly; SameSite=Strict',
+          'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+        res.end();
+        return false;
+      }
+      if(req.headers.cookie?.split(/;\s*/).includes(cookie))return true;
+      send(403,{error:'Use the Buildsmith desktop window.'});
+      return false;
+    }
+  };
+}
 // Commit a validated plan before exporting. An unavailable game directory must
 // never discard a completed review, and one failed file cannot block the other.
 function placement(game,kind,output){
@@ -51,10 +94,11 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
   }
   const token=randomBytes(32).toString('hex');
   let origin, db, roster, busy=false, newsProgress;
-  let ticket=desktop?randomBytes(32).toString('hex'):null;
-  const session=randomBytes(32).toString('hex');
+  let access;
+  const lifetime=new AbortController();
   const server=createServer(async (req,res)=>{
     const ctrl=new AbortController();
+    const signal=AbortSignal.any([ctrl.signal,lifetime.signal]);
     res.on('close',()=>{if(!res.writableEnded)ctrl.abort()});
     const send=(status,body,type='application/json')=>{
       res.writeHead(status,{
@@ -69,13 +113,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       const path=req.url.split('?')[0];
       if((req.headers.origin && req.headers.origin!==origin) ||
           (req.headers['sec-fetch-site'] && !['same-origin','none'].includes(req.headers['sec-fetch-site'])))return send(403,{error:'Open Buildsmith directly.'});
-      if(desktop && req.method==='GET' && ticket && path==='/desktop/'+ticket){
-        ticket=null;
-        res.writeHead(303,{Location:'/','Set-Cookie':'bs_'+server.address().port+'='+session+'; Path=/; HttpOnly; SameSite=Strict',
-          'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
-        return res.end();
-      }
-      if(desktop && !req.headers.cookie?.split(/;\s*/).includes('bs_'+server.address().port+'='+session))return send(403,{error:'Use the Buildsmith desktop window.'});
+      if(access&&!access.allow(req,res,send))return;
       if(req.method==='GET' && Object.hasOwn(assets,path)){
         const file=join(root,'public',path==='/'?'index.html':path.slice(1));
         let content=readFileSync(file,'utf8');
@@ -93,17 +131,10 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(req.method==='GET' && path==='/api/state')return send(200,db.read());
       if(req.method==='GET' && path==='/api/news-progress')return send(200,newsProgress??{count:0,channels:[]});
       if(req.method==='GET' && path==='/api/codex-status')return send(200,await codexStatus());
-      if(req.method!=='POST' || !['/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters','/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner'].includes(path))return send(404,{error:'Unknown endpoint.'});
+      if(req.method!=='POST'||!postRoutes.has(path))return send(404,{error:'Unknown endpoint.'});
       if(req.headers.origin!==origin || req.headers['content-type']!=='application/json')return send(403,{error:'Use the Buildsmith window.'});
-      const chunks=[];let size=0;
-      for await(const chunk of req){
-        size+=chunk.length;
-        if(size>34*1024*1024) return send(413,{error:'File too large.'});
-        chunks.push(chunk);
-      }
-      let data;
-      try { data=JSON.parse(Buffer.concat(chunks).toString('utf8')) }
-      catch { return send(400,{error:'The submitted data is invalid.'}) }
+      const data=await readCommand(req);
+      signal.throwIfAborted();
       if(desktop){
         const game=path==='/api/preview'?data.game:path!=='/api/action'?undefined:
           data.op==='new'?data.build?.game:data.op==='import'?data.file?.build?.game:undefined;
@@ -115,8 +146,8 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         return send(200,await updates(data));
       }
       if(path==='/api/preview')return send(200,preview(data.game,data));
-      if(path==='/api/characters')return send(200,await roster.handle(data,db,ctrl.signal));
-      if(['/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner'].includes(path)){
+      if(path==='/api/characters')return send(200,await roster.handle(data,db,signal));
+      if(treeRoutes.has(path)){
         const state=db.read();
         if(data.version!==state.version)return send(409,{error:'This snapshot changed. Reopen the tree before continuing.'});
         const b=state.builds.find(b=>b.id===data.id&&!b.archived);
@@ -132,7 +163,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         }
         const plan=validatedPlan(b,graph,data.ids??info.plannedIds);
         if(path==='/api/save-tree'){
-          const saved=await db.act({op:'saveTree',version:data.version,id:b.id},ctrl.signal,undefined,undefined,{plan});
+          const saved=await db.act({op:'saveTree',version:data.version,id:b.id},signal,undefined,undefined,{plan});
           return send(200,await exportSaved(saved,graph,data.settings));
         }
         if(data.ids==null&&info.warning)throw new Error(info.warning);
@@ -173,7 +204,8 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
             catch(error){if(editPicks)throw error}
           }
         }
-        const result=await db.act(data,ctrl.signal,undefined,undefined,context);
+        signal.throwIfAborted();
+        const result=await db.act(data,signal,undefined,undefined,context);
         // A refresh can change gems or gear while all suggested passives are
         // already planned. Rebuild the files without creating a tree revision.
         const writeFiles=!context.keepDraft&&['applied','undone','unchanged'].includes(result.planUpdate?.status);
@@ -181,16 +213,23 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       }
       finally {if(researching){busy=false;newsProgress=undefined}}
     }catch(e) {
-      if(!res.headersSent && !ctrl.signal.aborted)send(e.status||400,{error:e.code && /^E[A-Z]+$/.test(e.code)?'Could not complete the operation. Check folder permissions and free space.':e.message});
+      if(!res.headersSent && !signal.aborted)send(e.status||400,{error:e.code && /^E[A-Z]+$/.test(e.code)?'Could not complete the operation. Check folder permissions and free space.':e.message});
     }
   });
   await new Promise((done,fail)=>server.once('error',fail).listen(port,'127.0.0.1',done));
   try{
     origin='http://127.0.0.1:'+server.address().port;
+    if(desktop)access=desktopAccess(server.address().port);
     db=workspace(directory);
     roster=createRoster({folders:pobFolders,install:pobInstall});
   } catch(e){server.close();throw e;}
-  return {origin,server,...(desktop?{url:origin+'/desktop/'+ticket}:{})};
+  function stop(){
+    if(lifetime.signal.aborted)return;
+    server.close();
+    lifetime.abort();
+    server.closeAllConnections();
+  }
+  return {origin,server,stop,...(desktop?{url:origin+access.path}:{})};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   if(!process.argv.includes('--desktop')){
@@ -202,11 +241,11 @@ if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).
     const version=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version;
     const updates=process.env.BUILDSMITH_UPDATES&&process.env.BUILDSMITH_SMOKE!=='1'?
       desktopUpdates({version,directory:process.env.BUILDSMITH_UPDATES}):undefined;
-    start({port:0,directory,desktop:true,updates}).then(({url,server})=>{
+    start({port:0,directory,desktop:true,updates}).then(({url,stop})=>{
       console.log('BUILDSMITH_DESKTOP '+url);
-      const stop=()=>{server.closeAllConnections();server.close();process.exit(0)};
+      // Let aborted Codex children close their pipes and remove temporary schemas.
       process.stdin.setEncoding('utf8');
-      process.stdin.on('data',chunk=>{if(chunk.trim()==='stop')stop()});
+      process.stdin.on('data',chunk=>{if(chunk.trim()==='stop'){stop();process.stdin.destroy()}});
       process.stdin.once('end',stop);
     }).catch(()=>{console.error('Could not open the local Buildsmith library. Check folder permissions.');process.exitCode=1});
   }

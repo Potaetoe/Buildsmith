@@ -4,7 +4,7 @@ import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import {codexStatus} from '../lib/agent.mjs';
 import {researchJob} from '../lib/research.mjs';
-import {planData,validateIds,candidateNodes,validatedPlan,recommendation,mergeTreePicks} from '../lib/upgrades.mjs';
+import {planData,validateIds,candidateNodes,reviewCandidates,validatedPlan,recommendation,mergeTreePicks} from '../lib/upgrades.mjs';
 import {parseSavedCharacter} from '../lib/importer.mjs';
 import {characterTree} from '../lib/pobtree.mjs';
 
@@ -19,6 +19,15 @@ test('nearby passives only include adjacent eligible choices, no inserted paths'
   const job=researchJob({build:{game:'Path of Exile 2'},neighbors:near});
   assert.equal(JSON.parse(job.prompt).nearbyPassives.length,4);
   assert.ok(job.schema.required.includes('treePicks'));
+});
+test('reviews distinguish saved additions from equipped passives and skip conflicting trees',()=>{
+  const treePlan={version:graph.version,base:graph.allocated,ids:[...graph.allocated,23993]};
+  const choices=reviewCandidates({...b,treePlan},graph);
+  assert.deepEqual(choices.filter(n=>n.planned).map(n=>n.id),[23993]);
+  assert.ok(choices.every(n=>!graph.allocated.includes(n.id)));
+  const job=researchJob({build:{game:'Path of Exile 2'},neighbors:choices,characterReview:true});
+  assert.match(job.system,/already in the saved plan/);
+  assert.deepEqual(reviewCandidates({...b,treePlan:{...treePlan,version:'0.5'}},graph),[]);
 });
 test('invalid choices, disconnected refunds, unlinked additions, duplicates and wrong classes are rejected',()=>{
   for(const ids of [[42981],[49657,4],[49657,8,9],[49657,42],[49657,49657],[1],[3000000],['49657']])

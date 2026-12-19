@@ -50,8 +50,8 @@ try {
         'lib\agent.mjs','lib\character.mjs','lib\commands.mjs','lib\desktop-updates.mjs',
         'lib\filter.mjs','lib\game-files.mjs','lib\importer.mjs','lib\news.mjs','lib\patch-index.mjs','lib\planner.mjs',
         'lib\pobtree.mjs','lib\research.mjs','lib\roster.mjs','lib\starter.json','lib\tree-map.mjs',
-        'lib\updates.mjs','lib\upgrades.mjs','lib\workspace.mjs',
-        'public\app.js','public\index.html','public\mark.svg','public\ridge.svg','public\style.css',
+        'lib\updates.mjs','lib\upgrades.mjs','lib\workspace.mjs','lib\library-store.mjs','lib\plan-history.mjs',
+        'public\app.js','public\views.js','public\reports.js','public\index.html','public\mark.svg','public\ridge.svg','public\style.css',
         'public\tree.css','public\tree.js'
     )
     foreach ($name in $app) {

@@ -1,36 +1,8 @@
-'use strict';
+import {esc,fields,icon,btn,date,kinds,canFilter,heading,reviewButton,fileStatus,sourceLink,rows} from './views.js';
+import {checks,guidedChecks,newsView,researchView,proposal,staleReport} from './reports.js';
+
 const $=s=>document.querySelector(s);
 const token=$('meta[name=buildsmith]').content;
-const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const fields={className:'Class / ascendancy',level:'Level',goal:'Goal',skills:'Skills',rotation:'Rotation',gear:'Equipment',passives:'Passive tree',notes:'Notes'};
-const icons={
- news:'M5 5h16v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9h2m2-4v14a2 2 0 0 1-2 2M10 9h7m-7 4h7m-7 4h4',
- search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2.5 5.5 6 6',
- people:'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm4-4a4 4 0 0 1 0 8m1 3a6 6 0 0 1 3 5v2',
- refresh:'M21 4v6h-6M3 20v-6h6m-6 0a9 9 0 0 0 16 4m2-8A9 9 0 0 0 5 6',
- filter:'M3 4h18L14.5 12v6L9.5 21V12Z',
- external:'M14 3h7v7M21 3l-11 11m0-10H4v16h16v-6',
- plus:'M12 5v14M5 12h14', down:'m6 9 6 6 6-6', arrow:'M5 12h14m-6-6 6 6-6 6',
- bolt:'M13 2 4 14h7l-1 8 10-13h-8Z', edit:'m4 16 12-12 4 4-12 12H4Zm10-10 4 4',
- check:'m4 12 5 5L20 6', book:'M4 18V5q0-2 2-2h13v18H6a2 2 0 0 1 0-4h13M8 7h7m-7 4h4',
- copy:'M9 9h12v12H9zM15 6V3H3v12h3', export:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
- import:'M4 15v5h16v-5M12 15V3M7 8l5-5 5 5', close:'m6 6 12 12M6 18 18 6',
- sword:'m3 3 5 1 11 12-3 3L4 8ZM13 20l7-7m-2 5 4 4M17 9l3-2 1-4-5 1-2 3M8 14l-4 4m-1-5 8 8m-5-3-4 4',
- target:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-1 5h-4V4',
- shield:'m12 2 8 4v6q0 6-8 10-8-4-8-10V6Zm0 2v15', grid:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
- flow:'m3 6 6 6-6 6m10-12 6 6-6 6', hist:'M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l4 3',
- archive:'M3 4h18v4H3zm2 4v12h14V8m-10 4h6',
- send:'M12 20V4m-7 7 7-7 7 7', link:'m9 15 6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3m-4-10 3-3a5 5 0 1 1 7 7l-3 3',
- pc:'M2 4h20v13H2zm7 17h6m-3-4v4', stop:'M5 5h14v14H5z',
- spark:'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4',
- tree:'M12 6v5m-6 5v-5h12v5M10 3h4v4h-4zM4 16h4v4H4zm12 0h4v4h-4z',
- dots:'M5 12h.1m6.8 0h.1m6.8 0h.1', trash:'M4 6h16m-14 0 1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',
- file:'M6 2h8l5 5v15H6zM14 2v6h5M9 13h7m-7 4h5', help:'M21 12A9 9 0 1 1 3 12a9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3h.1'
-};
-const icon=(id,n=17)=>`<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${id==='dots'?3.5:1.7}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[id]}"/></svg>`;
-const btn=(act,label,ic='',cls='',value='',tip='')=>`<button type="button" data-act="${act}" data-value="${esc(value)}" class="${cls}" ${tip?`title="${esc(tip)}" aria-label="${esc(tip)}"`:''}>${ic?icon(ic):''}${esc(label)}</button>`;
-const date=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-const kinds={pob:'Path of Building',template:'Build details',link:'Bookmark',note:'Player tip'};
 const modal=$('#modal');
 let state, active=localStorage.getItem('active'), section='overview',busy=null,timer;
 let requestMode='',lastError='',lastMode='',lastCharacterReview=false,filterPreview=null;
@@ -52,15 +24,10 @@ function closePanes(restore=false){
  if(restore&&wasLibrary)$('#compact [data-act=toggle-library]')?.focus({preventScroll:true});
 }
 compact.addEventListener('change',()=>{libraryOpen=false;syncPanes()});
-const canFilter=b=>/^(?:path of exile 2|poe\s?2)$/i.test(b?.game?.trim());
-const reportByline=r=>({campaign:'Included campaign research · matched to your snapshot',live:'Live Codex search',starter:'Included research',session:'Codex workspace research'}[r.origin]||'Saved research');
-const staleReport=b=>b.research?.profile && Object.entries(b.research.profile).some(([k,v])=>b[k]!==v);
 const fileReceipts=new Map();
 const plannerSettings=new Map();
 const exportSettings=id=>({...filterSettings.get(id),goal:plannerSettings.get(id)??true});
 const keepDraft=()=>Boolean(window.hasTreeDraft?.(active));
-const heading=(title,tools='',hint='')=>`<header class="section-head"><div class="bar wrap"><h2>${esc(title)}</h2>${tools?`<div class="flex wrap">${tools}</div>`:''}</div>${hint?`<p class="hint">${esc(hint)}</p>`:''}</header>`;
-const reviewButton=(cls='solid')=>btn('review-character','Review & update plan','spark',cls);
 const reviewFor=b=>b.research?.snapshot?b.research:b.lastPlanReview;
 const fileBasis=b=>JSON.stringify([b.character?.date,b.treePlan?.date,b.level,b.patch,b.className,b.name,b.skills,b.goal,b.rotation,b.gear,b.passives]);
 function receiptFor(b){
@@ -69,16 +36,6 @@ function receiptFor(b){
 }
 function rememberFiles(b,files){
  if(files)fileReceipts.set(b.id,{basis:fileBasis(b),files:{...receiptFor(b),...files}});
-}
-function fileStatus(files){
- if(!files)return '';
- const items=Object.entries(files);
- const failed=items.some(([,f])=>f.error);
- const title=failed?'Check file placement':items.length===2?'Planner and filter saved to the PoE2 folder':items[0][0]==='planner'?'Planner saved to the PoE2 folder':'Loot filter saved to the PoE2 folder';
- return `<details class="notice file-status ${failed?'failure':''}" ${failed||items.length===1?'open':''}><summary>${icon(failed?'help':'check',16)}${title}</summary>
- ${items.map(([kind,f])=>`<div class="file-row"><strong>${kind==='planner'?'Planner':'Loot filter'} · ${f.error?'Could not save':f.saved?'Saved':'Already saved'}</strong>
- ${f.error?`<p>${esc(f.error)}</p>`:`<p>${esc(f.path)}</p><p>Choose <b>${esc(f.name||f.filename.replace(/\.filter$/i,''))}</b> in PoE2.</p>`}
- ${f.warnings?.length?`<details><summary>${f.warnings.length} ${f.warnings.length===1?'check':'checks'}</summary>${f.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</details>`:''}</div>`).join('')}</details>`;
 }
 function planSummary(b,compact=false){
  if(!b.character)return '';
@@ -118,134 +75,8 @@ function treeReceipt(b){
     files?'PoE2 files · View placement details':'Review passive suggestions';
  return `<details class="tree-change" ${failed?'open':''}><summary>${esc(title)}</summary>${content}</details>`;
 }
-function newsSource(s){
- const label={live:'Official release',upcoming:'Official announcement',demonstration:'Player demonstration',discovery:'Community discovery',theory:'Community theory'};
- const meta=[label[s.status],s.author,s.published,s.patch&&s.patch!=='unknown'?'Patch '+s.patch:'',s.cached?'Previously reviewed':'',
-   s.evidence==='observed'?'Link in search record':s.evidence==='cited'?'Check link manually':''];
- return `<div class="news-source"><div><strong>${esc(s.title)}</strong><small>${esc(meta.filter(Boolean).join(' · '))}</small>
- ${s.summary?`<p>${esc(s.summary)}</p>`:''}${s.supersededBy?`<p class="stale">Superseded by ${esc(s.supersededBy)}</p>`:''}</div>${sourceLink(s)}</div>`;
-}
-function newsIdea(b,idea,index,stale){
- const key=String(index),current=b.character?.fields||b;
- const line=(label,value)=>value?`<p><b>${label}</b> · ${esc(value)}</p>`:'';
- const meta=[{now:'Try now',later:'Plan for later',unknown:'Requirements unconfirmed'}[idea.applicability],
-   idea.origin==='experiment'?'AI experiment':idea.origin==='player'?'Player strategy':'',idea.confidence&&idea.confidence+' confidence',idea.timing];
- const ids=idea.passiveIds||[];
- const canApply=ids.length&&!stale&&b.character;
- const planned=b.treePlan?.ids?.filter(id=>!b.treePlan.base?.includes(id))||[];
- return `<article class="ref idea">
- <div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${esc(idea.title)}</h3></div>
- <div class="report-meta">${esc(meta.filter(Boolean).join(' · '))}</div>
- <p>${esc(idea.change)}</p>${line('Why it matters',idea.relevance)}
- ${line('Gain',idea.gain)}${line('Tradeoff',idea.tradeoff)}
- <details><summary>Compare with my build</summary><div class="idea-compare"><div>
- <h3>${b.character?'Imported character':'Current build'}</h3>
- <p>${esc([current.className,current.level&&'Level '+current.level,current.patch].filter(Boolean).join(' · '))}</p>
- ${line('Goal',b.goal)}
- ${line('Planned additions',planned.map(id=>'#'+id).join(', '))}
- ${['skills','gear','passives'].filter(k=>current[k]).map(k=>`<details><summary>${fields[k]}</summary><p class="preserve">${esc(current[k])}</p></details>`).join('')}
- </div><div><h3>Proposed change</h3><p>${esc(idea.change)}</p>${line('Difference',idea.difference)}${line('PoE2 rule',idea.rule)}${line('How it works',idea.mechanism)}${line('Requirements',idea.requirements)}
- ${line('Test',idea.test)}${line('Measure',idea.measure)}</div></div></details>
- <details><summary>Supporting sources (${idea.sourceIds.length})</summary>${idea.sourceIds.map(i=>newsSource(b.news.sources[i])).join('')}</details>
- ${line('Suggested passives',ids.map((id,i)=>[idea.treePicks?.[i]?.name,'#'+id].filter(Boolean).join(' ')).join(', '))}
- <div class="flex wrap">${canApply?btn('apply-idea','Apply to plan','check','solid',key):''}${btn('save-idea','Save idea to notes','book','',key)}</div></article>`;
-}
-function newsReceipt(b){
- const change=b.ideaReview?.planUpdate?.canUndo?b.ideaReview.planUpdate:b.news.planUpdate;
- if(!change||change.superseded)return '';
- return `<section class="plan-summary" id="idea-receipt" tabindex="-1"><h3>Passive plan</h3>
- <p role="status">${esc(change.message)}</p>
- ${change.canUndo?`<ul class="lines">${change.added.map((id,i)=>`<li>Added ${esc(change.names?.[i])} #${esc(id)}</li>`).join('')}</ul>`:''}
- <div class="flex wrap">${btn('tab','Passive tree','tree','','tree')}${change.canUndo?btn('undo-picks','Undo plan changes','hist'):''}</div>
- ${fileStatus(receiptFor(b))}</section>`;
-}
-function patchCoverage(audit){
- if(!audit)return '';
- const link=(url,label)=>/^https:\/\/(?:pathofexile2\.com\/community\/(?:post\/\d+|patch-notes\/new)|waypost\.gg\/poe-2\/patch-notes)$/.test(url)?
-   `<a class="origin" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(label)}</a>`:esc(label);
- const label=url=>audit.posts.find(p=>p.link===url)?.label||'Post '+url.split('/').pop();
- const anchor=url=>link(url,label(url));
- return `<p class="hint">${esc(audit.notice)}</p>
- ${audit.changes?.length?`<details><summary>New or revised references (${audit.changes.length})</summary>
- <p>These links changed in the index. Check the original posts before changing your plan.</p>
- <ul class="lines">${audit.changes.map(c=>`<li>${c.kind==='new'?'New':'Revised'} · ${link(c.link,c.label)}</li>`).join('')}</ul></details>`:''}
- <details><summary>Patch checklist and corrections</summary>
- ${Number.isInteger(audit.tracked)?`<p>Tracking ${audit.tracked} Waypost summaries. A revised summary is a lead to verify with GGG.</p>`:''}
- <p>${link(audit.forum,'GGG patch forum')} · ${link(audit.discovery,'Waypost index')}
- ${audit.available&&audit.posts.length?' · '+esc(audit.matched)+' matching links':''}</p>
- ${audit.corrections.map(c=>`<p><strong>${c.checked?'Checked '+esc(c.checked):'Codex interpretation'}</strong> · ${anchor(c.from)} → ${anchor(c.to)}<br>${esc(c.topic)}</p>`).join('')}
- ${audit.posts.length?`<p>Observed means the search record included the link and Codex summarized the post. It does not verify every edit.</p>
- <ul class="lines">${audit.posts.map(p=>`<li>${anchor(p.link)} · ${esc(p.state)}${p.absent?' · Missing from Waypost':''}<br>${esc(p.topic)}</li>`).join('')}</ul>`:''}
- ${audit.additional.length?`<p>Other links from Waypost may include announcements. Verify their contents separately.</p>
- <ul class="lines">${audit.additional.map(url=>`<li>${anchor(url)}</li>`).join('')}</ul>`:''}</details>`;
-}
-const checks={
- impact:{label:'Check my build',icon:'shield',description:'Check patches and corrections against your skills, gear and passives.',progress:'Comparing patch notes and corrections with your build and saved plan…'},
- techniques:{label:'Find a technique',icon:'people',description:'Find a player strategy you’re missing and check the requirements.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
- overview:{progress:'Checking league changes, player discoveries and guides…'}
-};
 let newsMode='overview';
-function guidedChecks(b){
- if(busy||!canFilter(b))return '';
- return `<section class="ref guided" aria-label="Compare my build">
- <div class="guided-actions">${['impact','techniques'].map(mode=>{
-   const c=checks[mode];
-   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${c.description}</p></div>`;
- }).join('')}</div>
- <p class="hint">Each check uses Codex web search with your ${b.character?'PoB2 snapshot':'build'}, goal and saved plan. You choose what to apply.</p>
- </section>`;
-}
-function importComparison(b){
- const refresh=b.history?.find(h=>h.reason==='Refreshed from Path of Building 2');
- if(!refresh||!b.character)return '';
- const changed=refresh.changed.filter(k=>fields[k]||k==='patch');
- if(!changed.length)return '';
- return `<details><summary>Last PoB2 refresh · ${esc(date(refresh.date))} · ${changed.map(k=>fields[k]||'Patch').join(', ')}</summary>
- <p>These fields changed when the import was saved. Check your current setup in Overview.</p>
- ${changed.map(k=>`<details><summary>Previous ${esc((fields[k]||'patch').toLowerCase())}</summary><p class="preserve">${esc(refresh.snapshot[k]||'Empty')}</p></details>`).join('')}</details>`;
-}
-function newsAnswer(r){
- const verdict={affected:'A change affects your build',reported:'Players report a possible change','no-confirmed-impact':'No impact confirmed',uncertain:'The evidence is incomplete',
-   'techniques-found':'A technique to try','no-match':'No matching technique found'}[r.verdict];
- const cited=(r.answerIds||[]).map(i=>r.sources[i]).filter(Boolean);
- return `<div role="status"><h3>${esc(verdict||'Research briefing')}</h3></div>
- ${r.verdict==='reported'?'<p class="stale">This comes from community reports. Confirm it in official notes or test it before changing your build.</p>':''}
- <p class="preserve">${esc(r.answer)}</p>
- ${cited.length?`<details><summary>Evidence for this answer (${cited.length})</summary>${cited.map(newsSource).join('')}</details>`:''}`;
-}
-function newsView(b){
- const r=b.news;
- const running=busy&&requestMode==='news';
- const action=running?btn('stop','Stop search','stop'):btn('explore-news','Explore game news','news','','overview');
- const head=heading('Build ideas',action)+(r&&!running?`<div class="flex wrap">${['impact','techniques'].map(m=>btn('explore-news',checks[m].label,checks[m].icon,'',m)).join('')}</div>`:guidedChecks(b));
- const status=running?`<div class="notice progress"><span class="spinner"></span><span role="status">${checks[newsMode].progress}</span><span role="timer" id="news-elapsed"></span></div>`:
-   lastError&&lastMode==='news'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous report is still here.':''}</div>`:'';
- if(!r)return head+status;
- const stale=r.snapshot!==b.character?.date||r.planDate!==b.treePlan?.date||Object.entries(r.profile||{}).some(([k,v])=>!['name','notes'].includes(k)&&b[k]!==v);
- const known=value=>value&&value!=='unknown';
- const league=[known(r.league)&&r.league,known(r.leagueStart)&&'Started '+r.leagueStart,known(r.currentPatch)&&'Patch '+r.currentPatch].filter(Boolean).join(' · ');
- return head+status+`<section class="ref report"><div class="flex wrap report-meta">${icon('news')}<strong>${esc(league||'News for your build')}</strong><span>${esc(date(r.date))}</span><span>${esc(r.searches)} searches</span></div>
- <p class="hint">${running||lastError&&lastMode==='news'?'Previous result · ':''}${esc(checks[r.mode]?.label||'Game news')}</p>
- ${stale?'<p class="stale">Your build or plan has changed. Refresh the news before applying more ideas.</p>':''}
- ${newsAnswer(r)}
- ${r.mode==='impact'?importComparison(b):''}
- ${!stale?Object.values(r.summaries||{}).map(s=>`<details><summary>${esc(checks[s.mode].label)} · ${esc(date(s.date))}</summary>${newsAnswer(s)}</details>`).join(''):''}
- ${patchCoverage(r.audit)}
- ${r.coverage?`<details><summary>Research coverage and gaps</summary><p class="hint">${esc(r.coverage)}</p></details>`:''}
- ${r.checks?.length?`<details><summary>What to verify (${r.checks.length})</summary><ul class="lines">${r.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>`:''}
- ${r.ideas.length?btn('experiment','Create experimental copy','copy'):''}</section>
- ${newsReceipt(b)}${r.ideas.map((idea,i)=>newsIdea(b,idea,i,stale)).join('')}
- <details class="ref"><summary>All news sources (${r.sources.length})</summary>${r.sources.map(newsSource).join('')}</details>`;
-}
-function sourceLink(s){
- try{
-   const link=new URL(s.link);
-   if(!['https:','http:'].includes(link.protocol)||link.username||link.password)return '';
-   return '<a class="origin" target="_blank" rel="noopener noreferrer" href="'+esc(link.href)+'">'+esc(link.hostname.replace(/^www\./,''))+' '+icon('external',14)+'</a>';
- }catch{return ''}
-}
 const build=()=>state?.builds.find(b=>b.id===active&&!b.archived);
-const rows=(obj)=>Object.keys(obj).map(k=>`<div class="row"><small>${fields[k]||esc(k)}</small><div class="preserve">${esc(obj[k]||'Empty')}</div></div>`).join('');
 const choose=(id)=>{active=id;section='overview';lastError='';lastMode='';localStorage.setItem('active',active||'')};
 function notify(msg){
   const e=modal.open?$('#error'):$('#toast');
@@ -336,7 +167,7 @@ function overview(b){
  };
  const edited=b.character&&['level','className','skills','gear','passives'].some(k=>(b.character.fields[k]||'')!==(b[k]||''));
  const hint=b.character?'Review & update plan saves compatible passives and writes the planner and loot filter.':'';
- return heading('Build overview',tools,hint)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b)+`<div class="overview">
+ return heading('Build overview',tools,hint)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,busy)+`<div class="overview">
  ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
  ${block('goal','target',paragraph('goal'),'wide goal')}
  ${block('rotation','flow',rotation,'wide')}
@@ -354,42 +185,6 @@ function sources(b){
  ${s.warnings.map(w=>`<p class="hint">${esc(w)}</p>`).join('')}
  <details><summary>View source</summary>${s.link?`<a target="_blank" rel="noopener noreferrer" href="${esc(s.link)}">${esc(s.link)}</a>`:''}${rows(s.fields)}<pre>${esc(s.text)}</pre>${btn('copy-text','Copy original','copy','',s.id)}</details>
  <div class="flex wrap">${Object.keys(s.fields).length?btn('compare','Compare','grid','',s.id)+btn('copy','Review changes','arrow','',s.id):''}${s.kind==='note'||s.fields.notes?btn('tip','Save tip to notes','book','',s.id):''}</div></section>`).join(''):`<div class="empty">${icon('book',30)}<h3>Keep a player’s idea with your build</h3><p>Paste a PoB2 export, a guide excerpt or a tip you want to try.</p></div>`}`;
-}
-function researchView(b){
- const r=b.research;
- const list=(r?.sourceIds||[]).map(id=>b.sources.find(s=>s.id===id)).filter(Boolean);
- const running=busy&&requestMode==='research';
- const start=running?btn('stop','Stop search','stop','outline'):btn('research','Find player builds','search',b.character?'':'solid')+(b.character?reviewButton():'');
- const header=`${heading('Player builds',start,b.character?'Find player builds for advice only. Review & update plan also saves valid passive picks and writes both PoE2 files.':'Codex searches the web using your build and goal. Each search uses your Codex account.')}
- ${planSummary(b)}
- ${running?`<div class="notice progress" role="status"><span class="spinner"></span>Searching for player builds and checking their advice…</div>`:''}
- ${lastError && lastMode==='research'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous results are still here.':''} ${btn('retry',lastCharacterReview?'Retry review & update plan':'Retry search','refresh')}</div>`:''}`;
- if(!r)return header+`<div class="empty">${icon('search',29)}<h3>Find ideas for ${esc(b.name)}</h3><p>Start a search to compare players’ setups. You’ll see what to try now, what to save for later and who suggested it.</p></div>`;
- const missing=r.sourceIds.length-list.length;
- const details=`<section class="ref report">
- <div class="flex wrap report-meta">${icon('spark',16)}<strong>${esc(reportByline(r))}</strong><span>${esc(date(r.date))}</span>${r.searches>0&&r.origin==='live'?`<span>${r.searches} ${r.searches===1?'search':'searches'}</span>`:''}</div>
- ${staleReport(b)?`<p class="stale">You’ve changed this build since the last search. Run it again for an updated plan.</p>`:''}
- <p class="preserve">${esc(r.answer)}</p>
- ${reviewFields(b,r)}
- ${r.origin==='starter'&&!staleReport(b)&&Object.keys(r.changes||{}).length&&!b.messages.some(m=>m.starter&&m.status==='pending')?btn('proposeStarter','Review starter changes','arrow','outline'):''}
- ${r.checks?.length?`<details class="checks"><summary>What to verify in game (${r.checks.length})</summary><ul class="lines">${r.checks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}
- ${missing?`<small>${missing===1?'One source has':missing+' sources have'} been removed from this build.</small>`:''}</section>`;
- function card(s){
-   const info=s.research||{};
-   const byline=[info.author,info.patch&&info.patch!=='unknown'?'Patch '+info.patch:'Patch unconfirmed'].filter(Boolean);
-   return `<article class="ref tip">
-     <div class="flex wrap tip-line"><strong>${esc(s.title.startsWith(info.author+' · ')?s.title.slice(info.author.length+3):s.title)}</strong>${sourceLink(s)}</div>
-     ${byline.length?`<p class="byline">${esc(byline.join(' · '))}</p>`:''}
-     <p class="preserve">${esc(info.tip||s.summary||s.text)}</p>
-     ${info.tradeoff?`<p class="hint">${esc(info.tradeoff)}</p>`:''}
-     <div class="flex wrap">${btn('tip','Save tip to notes','book','',s.id)}</div>
-   </article>`;
- }
- const groups=[['now','Try now'],['later','Save for later'],['reference','Mechanics & references']];
- return header+details+groups.map(([stage,title])=>{
-   const group=list.filter(s=>(['now','later'].includes(s.research?.stage)?s.research.stage:'reference')===stage);
-   return group.length?`<section class="tip-group ${stage}"><h3>${esc(title)}</h3>${group.map(card).join('')}</section>`:'';
- }).join('');
 }
 function lootPriority(t){
  const [label,...rest]=t.split(/\s+[—–-]\s+/);
@@ -570,8 +365,11 @@ function main(installFilter=false){
  const b=build();
  if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
  const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['research','Player builds','search'],['news','Build ideas','news'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ const progress={busy,requestMode,lastMode,lastError};
  const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
-  research:researchView,news:newsView,sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
+  research:b=>researchView(b,{...progress,lastCharacterReview,plan:planSummary(b)}),
+  news:b=>newsView(b,{...progress,newsMode,files:receiptFor(b)}),
+  sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
  $('#main').innerHTML=`<header class="banner">
  <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
  <h1>${esc(b.name)}</h1><div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div>
@@ -583,16 +381,6 @@ function main(installFilter=false){
  if(section==='filter'&&canFilter(b))void loadFilter(installFilter);
 }
 
-function reviewFields(b,r){
- if(staleReport(b))return '';
- const m=b.messages?.findLast(m=>m.status==='pending'&&(r.origin==='starter'?m.starter:m.research)&&m.content===r.answer);
- return m?'<details><summary>Review suggested changes</summary>'+proposal(m,b)+'</details>':'';
-}
-function proposal(m,b) {
- if(m.status!=='pending')return '';
- return `<div class="proposal" id="p-${m.id}">${Object.entries(m.changes).map(([k,v])=>`<label class="change"><span><input type="checkbox" checked value="${k}">${fields[k]}</span><del>${esc(b[k]||'Empty')}</del><ins>${esc(v||'Clear this field')}</ins></label>`).join('')}
- <div class="flex">${btn('apply','Apply selected','check','solid',m.id)}${btn('dismiss','Dismiss','','plain',m.id)}</div></div>`;
-}
 function render(reset=false){
  sidebar();main();syncPanes();
  if(reset)$('#main').scrollTop=0;
@@ -1069,4 +857,3 @@ async function syncPoB(first=false){
    window.addEventListener('focus',()=>syncPoB());
  }catch(e){notify(e.message)}
 })();
-

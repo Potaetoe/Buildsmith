@@ -2,23 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import * as views from '../public/views.js';
+import * as reports from '../public/reports.js';
 
 const read=file=>readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
+// Exercise the browser controller with real module exports and a stub DOM.
+const controller=read('app.js').replace(/^import .*$/gm,'');
+const uiSource=read('app.js')+read('views.js')+read('reports.js');
 const styles=read('style.css');
 const tokens=styles.match(/:root\s*\{([^}]+)\}/)[1];
 const components=styles.replace(tokens,'')+'\n'+read('tree.css');
 
 test('guided checks work without chat and lead with the answer and evidence',async()=>{
   const calls=[];
-  const ui=runInNewContext(read('app.js')+`
+  const ui=runInNewContext(controller+`
     main=render=()=>{};
     act=async(op,data)=>calls.push({op,...data});
     ({newsView,overview,action})`,{
-    URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    ...views,...reports,URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     setInterval(){},clearInterval(){},document:{querySelector:()=>({value:'Draft',scrollIntoView(){}}),addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });
-  assert.doesNotMatch(read('index.html')+read('app.js')+styles,/toggle-agent|discuss-idea|chat-settings|#request\b|#agent\b|#ask\b|\bchat\b|['"]ask['"]/i);
+  assert.doesNotMatch(read('index.html')+uiSource+styles,/toggle-agent|discuss-idea|chat-settings|#request\b|#agent\b|#ask\b|\bchat\b|['"]ask['"]/i);
   const b={game:'Path of Exile 2',rotation:'',news:{
     date:'2026-01-01',mode:'impact',verdict:'reported',answer:'Check <this>',answerIds:[0],
     sources:[{title:'A player test',status:'discovery',link:'https://example.org/test'}],
@@ -39,7 +44,7 @@ test('guided checks work without chat and lead with the answer and evidence',asy
 
 test('source changes open directly and guided reviews never submit a draft or conversation',async()=>{
   const calls=[],modal={showModal(){}};
-  const ui=runInNewContext(read('app.js')+`
+  const ui=runInNewContext(controller+`
     main=render=()=>{};
     active='one';
     state={builds:[{id:active,character:{},skills:'Cleave',messages:[
@@ -48,7 +53,7 @@ test('source changes open directly and guided reviews never submit a draft or co
     ]}]};
     act=async(op,data)=>calls.push({op,...data});
     ({action,reviewFields,build})`,{
-    calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    ...views,...reports,calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     clearInterval(){},document:{querySelector:s=>s==='#modal'?modal:{scrollIntoView(){}},addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });
@@ -69,11 +74,7 @@ test('source changes open directly and guided reviews never submit a draft or co
 });
 
 test('news renders source provenance, comparisons and safe plan actions for the matching snapshot',()=>{
-  // Keep startup suspended on its first request while rendering the actual tab.
-  const render=runInNewContext(read('app.js')+'\nnewsView',{
-    URL,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
-    document:{querySelector:()=>({}),addEventListener(){}},matchMedia:()=>({addEventListener(){}})
-  });
+  const render=reports.newsView;
   const b={character:{date:'import',fields:{skills:'Existing skill'}},news:{
     snapshot:'import',date:'2026-01-01',searches:2,coverage:'Incomplete coverage',
     ideas:[{title:'Test <swap>',origin:'experiment',confidence:'low',sourceIds:[0],
@@ -100,7 +101,7 @@ test('news renders source provenance, comparisons and safe plan actions for the 
 });
 
 test('all tabs, controls and the passive canvas use the shared theme',()=>{
-  const files=components+read('app.js')+read('tree.js');
+  const files=components+uiSource+read('tree.js');
   assert.doesNotMatch(files,/(?:[\s:'"]#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\()/i,'Define colors in the theme.');
   assert.doesNotMatch(components,/font(?:-size|-family)?\s*:[^;}]*?(?:\d+px|Segoe|Arial|Georgia)/i);
   assert.doesNotMatch(components,/border-radius:\s*\d+px/);

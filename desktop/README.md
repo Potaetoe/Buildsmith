@@ -49,6 +49,14 @@ The packager uses Windows Installer, MakeCab and the Windows .NET compiler. It v
 
 For patch coverage updates, inspect the rendered [official forum](https://pathofexile2.com/community/patch-notes/new) in newest order through the league launch, including any earlier pre-release notes. Compare the complete set of IDs with the independent log. Check original and later staff posts before changing correction pairs. Update the dated inventory and league in `lib/patch-index.mjs` and its tests together. Keep community links as discovery leads. Run `node --test test/patch-index.test.mjs test/news.test.mjs test/design.test.mjs` and a live news search against the current import.
 
+## Code boundaries
+
+- Keep navigation and native file dialogs in the Windows host. Restrict the WebView to the local app. Open public source links in the default browser. See [Microsoft WebView2 security guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security).
+- Keep request validation and cancellation in `server.mjs`. The workspace coordinates plan history and storage. Library reads are detached snapshots. Stage and flush replacements beside their destination and check for external edits before publishing. These checks are optimistic and cannot lock out another writer.
+- Give each search its own input, output schema, abort signal and event parser. Never resume a prior conversation. Wait for the child’s streams to close before deleting its working directory. See [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive/) and [Node child process events](https://nodejs.org/api/child_process.html#event-close).
+- Keep browser state and commands in `app.js`, shared markup in `views.js` and report rendering in `reports.js`. Pass the current report and display state explicitly. Register new modules in the installer and browser allowlists as appropriate. See [JavaScript modules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules).
+- Use names to describe actions. Comment on constraints, ownership and surprising failure cases. Use JSDoc for public contracts where the types or side effects need explanation. Keep fixtures synthetic and test the behavior that a comment protects. See [Google’s JavaScript style guide](https://google.github.io/styleguide/jsguide.html#formatting-comments).
+
 ## Automatic releases
 
 The Windows workflow runs on pull requests, pushes to main and manual dispatch. A disposable Windows runner installs a synthetic older version, upgrades to the staged installer, checks the Start menu and runs the native smoke tests. It uninstalls the app and checks for leftovers.

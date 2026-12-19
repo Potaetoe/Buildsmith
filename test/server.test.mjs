@@ -10,7 +10,7 @@ import { start } from '../server.mjs';
 // Use separate, randomly assigned loopback ports and disposable libraries.
 async function open(t) {
   const directory = await mkdtemp(join(tmpdir(), 'buildsmith-test-'));
-  let server, origin, token, state, id;
+  let server, origin, token, state, id, shutdown;
   async function stop() {
     if (!server?.listening) return;
     await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
@@ -29,7 +29,7 @@ async function open(t) {
   }
   async function restart() {
     await stop();
-    ({ server, origin } = await start({ directory, port: 0 }));
+    ({ server, origin, stop:shutdown } = await start({ directory, port: 0 }));
     assert.equal(server.address().address, '127.0.0.1');
     const res = await fetch(origin);
     assert.equal(res.status, 200);
@@ -41,9 +41,10 @@ async function open(t) {
   }
   await restart();
   return {
+    get origin() { return origin; },
     get state() { return state; },
     get build() { return state.builds.find(b => b.id === id); },
-    restart, request,
+    restart, request, shutdown:()=>shutdown(),get listening(){return server.listening;},
     async act(op, data = {}, status = 200) {
       const result = await request('/api/action', { op, id, version: state.version, ...data }, {}, status);
       if (status === 200) {
@@ -57,6 +58,52 @@ async function open(t) {
     async backup() { return JSON.parse(await readFile(join(directory, 'builds.json.bak'), 'utf8')); }
   };
 }
+
+test('desktop shutdown cancels active research and stops accepting connections', {timeout:5000}, async t=>{
+  const app=await open(t);
+  t.mock.method(childProcess,'spawn',()=>assert.fail('Cancelled research cannot launch Codex'));
+  const localFetch=globalThis.fetch;
+  let started;
+  const pending=new Promise(resolve=>{started=resolve});
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    if(new URL(url).hostname==='127.0.0.1')return localFetch(url,options);
+    return new Promise((resolve,reject)=>{
+      const signal=options.signal;
+      signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      started(signal);
+    });
+  });
+  const request=app.act('news',{mode:'impact',confirmCloud:true});
+  const signal=await Promise.race([pending,request]);
+  assert.equal(signal.aborted,false);
+  app.shutdown();
+  app.shutdown();
+  assert.equal(signal.aborted,true);
+  assert.equal(app.listening,false);
+  await assert.rejects(request,/fetch failed/);
+});
+
+test('only JSON commands can reach a mutation handler',async t=>{
+  const app=await open(t);
+  for(const body of [null,[],true,42,'archive']){
+    const response=await app.request('/api/action',body,{},400);
+    assert.match(response.error,/command/);
+  }
+  assert.deepEqual(await app.request('/api/state'),app.state);
+});
+
+test('all browser modules are served as JavaScript and server code stays private', async t => {
+  const app = await open(t);
+  for (const file of ['app.js','tree.js','views.js','reports.js']) {
+    const res = await fetch(app.origin + '/' + file);
+    assert.equal(res.status,200);
+    assert.match(res.headers.get('content-type'),/^text\/javascript/);
+    await res.text();
+  }
+  const blocked = await fetch(app.origin + '/lib/agent.mjs');
+  assert.equal(blocked.status,403);
+  await blocked.text();
+});
 
 test('a normal browser cannot request an installer', async t => {
   const app=await open(t);
