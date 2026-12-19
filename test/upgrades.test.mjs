@@ -4,7 +4,7 @@ import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import {codexStatus} from '../lib/agent.mjs';
 import {researchJob} from '../lib/research.mjs';
-import {planData,validateIds,candidateNodes,validatedPlan,recommendation} from '../lib/upgrades.mjs';
+import {planData,validateIds,candidateNodes,validatedPlan,recommendation,mergeTreePicks} from '../lib/upgrades.mjs';
 import {parseSavedCharacter} from '../lib/importer.mjs';
 import {characterTree} from '../lib/pobtree.mjs';
 
@@ -39,8 +39,50 @@ test('campaign suggestion is additive and specific to imported progression',()=>
 test('fresh verified CLI choices supersede campaign advice and stale or disconnected picks cannot update a tree',()=>{
   const live={...b,research:{origin:'live',snapshot:b.character.date,treePicks:[{id:23993,reason:'On your path'},{id:4,reason:'Out of range'},{id:42,reason:'Wrong class'}]}};
   assert.deepEqual(recommendation(live,graph).ids,[49657,42981,23993]);
+  assert.equal(recommendation(live,graph).fromReview,true);
+  assert.ok(!recommendation(b,graph).fromReview);
   live.research.snapshot='other';
   assert.deepEqual(recommendation(live,graph).ids,[49657,42981,58109,23993]);
+});
+test('Codex additions preserve saved choices, notes and refunds, with no inferred paths',()=>{
+  const manual={...validatedPlan(b,graph,[49657,9]),notes:{9:'My earlier choice'}};
+  const review={origin:'live',snapshot:b.character.date,profile:{goal:b.goal},treePicks:[
+    {id:8,reason:'Conflicts with choice 9'},{id:23993,reason:'Depends on refunded 42981'},
+    {id:58109,reason:'Choose Dexterity'}]};
+  const saved={...b,treePlan:manual,research:review};
+  const before=structuredClone(saved);
+  const result=mergeTreePicks(saved,graph);
+  assert.equal(result.status,'applied');
+  assert.deepEqual(result.added,[58109]);
+  assert.deepEqual(result.skipped,[8,23993]);
+  assert.deepEqual(result.plan.ids,[49657,9,58109]);
+  assert.deepEqual(result.plan.notes,{9:'My earlier choice',58109:'Choose Dexterity'});
+  assert.deepEqual(result.plan.base,graph.allocated);
+  assert.deepEqual(saved,before);
+  assert.deepEqual(recommendation(saved,graph).ids,result.plan.ids);
+  for(const invalid of [
+    {...saved,goal:'Other goal'},
+    {...saved,research:{...review,snapshot:'yesterday'}},
+    {...saved,treePlan:{...manual,version:'0_8'}},
+    {...saved,treePlan:{...manual,ids:[4]}},
+    {...saved,research:{...review,origin:'campaign'}}
+  ]){
+    const skipped=mergeTreePicks(invalid,graph);
+    assert.equal(skipped.status,'blocked');
+    assert.equal(skipped.plan,undefined);
+  }
+  assert.equal(mergeTreePicks(saved,null).status,'blocked');
+});
+test('competing model choices use priority order and never displace an earlier pick',()=>{
+  const review={origin:'live',snapshot:b.character.date,treePicks:[
+    {id:9,reason:'First'},{id:8,reason:'Second'},{id:4,reason:'Unlinked'}]};
+  const result=mergeTreePicks({...b,research:review},graph);
+  assert.deepEqual(result.plan.ids,[49657,42981,9]);
+  assert.deepEqual(result.skipped,[8,4]);
+  assert.match(result.message,/Skipped 2/);
+  const none=mergeTreePicks({...b,research:{...review,treePicks:[]}},graph);
+  assert.equal(none.status,'unchanged');
+  assert.equal(none.plan,undefined);
 });
 test('rebase keeps new character allocations, earlier history, and pending target while protecting disconnected plans',()=>{
   const plan=validatedPlan(b,graph,[49657,42981,23993]);

@@ -1,12 +1,12 @@
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
-import {lstatSync,readFileSync,writeFileSync} from 'node:fs';
-import {homedir} from 'node:os';
+import {readFileSync} from 'node:fs';
+import {localGameFolder,canInstall,saveGameFile} from './lib/game-files.mjs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {workspace,preview,isCharacterReview} from './lib/workspace.mjs';
 import {treeMap,treeAsset} from './lib/tree-map.mjs';
-import {candidateNodes,planData,validatedPlan} from './lib/upgrades.mjs';
+import {planData,validatedPlan} from './lib/upgrades.mjs';
 import {makePlanner,readPlannerIds} from './lib/planner.mjs';
 import {createRoster,defaultInstall} from './lib/roster.mjs';
 import {detectAgents,codexStatus} from './lib/agent.mjs';
@@ -14,32 +14,40 @@ import {filterOptions,generateFilter} from './lib/filter.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const assets={'/tree.css':'text/css','/tree.js':'text/javascript','/':'text/html','/style.css':'text/css','/app.js':'text/javascript','/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'};
-function localGameFolder(){
-  if(process.platform!=='win32')return;
-  for(const home of [homedir(),process.env.OneDrive].filter(Boolean)){
-    const path=join(home,'Documents','My Games','Path of Exile 2');
-    try{if(lstatSync(path).isDirectory())return path}catch{}
-  }
+// Commit a validated plan before exporting. An unavailable game directory must
+// never discard a completed review, and one failed file cannot block the other.
+function placement(game,kind,output){
+  try {
+    return {...saveGameFile(game,kind,output,{allowAlternate:true}),warnings:output.warnings,
+      ...(kind==='planner'?{name:output.plan.name,summary:output.summary}:{})};
+  } catch(error){return {error:error.message,filename:output.filename,warnings:output.warnings}}
 }
-function saveFilter(folder,filter){
-  if(!folder||!lstatSync(folder,{throwIfNoEntry:false})?.isDirectory())throw new Error('The PoE2 folder is unavailable. Download the filter and use the in-game folder button.');
-  const {filename,content}=filter;
-  const path=join(folder,filename);
-  try{
-    writeFileSync(path,content,{flag:'wx',encoding:'utf8'});
-    return {filename,saved:true};
-  }catch(e){
-    if(e.code==='EEXIST'){
-      const info=lstatSync(path);
-      if(info.isFile()&&info.size===Buffer.byteLength(content)&&readFileSync(path,'utf8')===content)return {filename,saved:false};
-      throw new Error('A different file with this name already exists. Download the new filter and give it a different name.');
-    }
-    throw new Error('Could not save in the game folder. Use Download .filter to save a copy.');
-  }
+function plannerFor(b,graph,plan,install,goal){
+  return makePlanner(b,{install,ids:[...plan.ids,...(plan.ids.length?graph.offTree:[])],goal,notes:plan.notes});
 }
+
 export async function start({directory=join(root,'data'),port=48173,gameFolder=localGameFolder(),pobFolders,pobInstall=defaultInstall(),desktop=false}={}) {
-  const plannerFolder=gameFolder&&join(gameFolder,'BuildPlanner');
-  const canInstallPlan=()=>Boolean(plannerFolder&&lstatSync(plannerFolder,{throwIfNoEntry:false})?.isDirectory());
+  if(desktop&&process.env.BUILDSMITH_SMOKE==='1')gameFolder=null;
+  async function exportSaved(result,graph,settings){
+    const b=result.state.builds.find(b=>b.id===result.id);
+    const files={};
+    // Only consume settings, never client-supplied paths, file text or node data.
+    const current=()=>{if(db.read().version!==result.state.version)throw new Error('The plan changed. Generate again from the latest version.')};
+    try{
+      const view=planData(b,graph);
+      if(view.warning)throw new Error(view.warning);
+      const plan=validatedPlan(b,graph,view.plannedIds);
+      const out=await plannerFor(b,graph,plan,pobInstall,settings?.goal!==false);
+      current();
+      files.planner=placement(gameFolder,'planner',out);
+    }catch(e){files.planner={error:e.message}}
+    try{
+      const filter=generateFilter(b,{focus:settings?.focus,stage:settings?.stage});
+      current();
+      files.filter=placement(gameFolder,'filter',filter);
+    }catch(e){files.filter={error:e.message}}
+    return {...result,files};
+  }
   const token=randomBytes(32).toString('hex');
   let origin, db, roster, busy=false;
   let ticket=desktop?randomBytes(32).toString('hex'):null;
@@ -117,18 +125,17 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
           return send(200,parsed);
         }
         const plan=validatedPlan(b,graph,data.ids??info.plannedIds);
-        if(path==='/api/save-tree')return send(200,await db.act({op:'saveTree',version:data.version,id:b.id},ctrl.signal,undefined,undefined,{plan}));
-        const out=await makePlanner(b,{install:pobInstall,ids:[...plan.ids,...(plan.ids.length?graph.offTree:[])],goal:data.goal===true,notes:plan.notes});
-        if(path==='/api/planner')return send(200,{...out,canInstall:canInstallPlan()});
-        if(data.filename!==out.filename||state.version!==db.read().version)throw new Error('Preview the latest planner file before saving.');
-        if(!canInstallPlan())throw new Error('Open Build Planner in PoE2 first or use Download .build.');
-        const dest=join(plannerFolder,out.filename);
-        try{writeFileSync(dest,out.content,{flag:'wx',encoding:'utf8'});return send(200,{filename:out.filename,saved:true})}
-        catch(e){
-          if(e.code==='EEXIST'&&lstatSync(dest).isFile()&&lstatSync(dest).size===Buffer.byteLength(out.content)&&readFileSync(dest,'utf8')===out.content)
-            return send(200,{filename:out.filename,saved:false});
-          throw new Error('The plan could not be saved. Existing files are protected. Use Download .build.');
+        if(path==='/api/save-tree'){
+          const saved=await db.act({op:'saveTree',version:data.version,id:b.id},ctrl.signal,undefined,undefined,{plan});
+          return send(200,await exportSaved(saved,graph,data.settings));
         }
+        if(data.ids==null&&info.warning)throw new Error(info.warning);
+        const out=await plannerFor(b,graph,plan,pobInstall,data.goal===true);
+        if(state.version!==db.read().version)throw new Error('Generate a file from the latest plan.');
+        if(path==='/api/planner')return send(200,{...out,canInstall:canInstall(gameFolder,'planner'),
+          ...(data.autoInstall===true?{placement:placement(gameFolder,'planner',out)}:{})});
+        if(data.filename!==out.filename)throw new Error('Preview the latest planner file before saving.');
+        return send(200,saveGameFile(gameFolder,'planner',out));
       }
       if(path==='/api/filter'||path==='/api/install-filter'){
         const state=db.read();
@@ -136,20 +143,31 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         const build=state.builds.find(b=>b.id===data.id && !b.archived);
         if(!build)return send(404,{error:'Choose an active build.'});
         const filter=generateFilter(build,{focus:data.focus,stage:data.stage});
-        if(path==='/api/install-filter')return send(200,saveFilter(gameFolder,filter));
-        return send(200,{...filter,options:filterOptions,canInstall:Boolean(gameFolder)});
+        if(path==='/api/install-filter')return send(200,saveGameFile(gameFolder,'filter',filter));
+        return send(200,{...filter,options:filterOptions,canInstall:canInstall(gameFolder,'filter'),
+          ...(data.autoInstall===true?{placement:placement(gameFolder,'filter',filter)}:{})});
       }
-      const asking=data.op==='research'||(data.op==='ask' && data.provider!=='commands');
+      const asking=data.op==='news'||data.op==='research'||(data.op==='ask' && data.provider!=='commands');
       if(asking && busy) return send(409,{error:'A model request is already in progress.'});
       if(asking) busy=true;
       try {
         const context={};
-        if(asking && isCharacterReview(data)){
+        const editPicks=['applyTreePicks','undoTreePicks'].includes(data.op);
+        if(editPicks||data.op==='news'||(asking&&isCharacterReview(data))){
           const b=db.read().builds.find(b=>b.id===data.id&&!b.archived);
-          await roster.checkSave(b?.character);
-          if(b?.character&&data.op==='research')try{context.neighbors=candidateNodes(await treeMap(b,pobInstall))}catch{}
+          context.checkSave=()=>roster.checkSave(b?.character);
+          await context.checkSave();
+          context.keepDraft=data.keepDraft===true;
+          if(b?.character&&data.op!=='ask'){
+            try{context.graph=await treeMap(b,pobInstall)}
+            catch(error){if(editPicks)throw error}
+          }
         }
-        return send(200,await db.act(data,ctrl.signal,undefined,undefined,context))
+        const result=await db.act(data,ctrl.signal,undefined,undefined,context);
+        // A refresh can change gems or gear while all suggested passives are
+        // already planned. Rebuild the files without creating a tree revision.
+        const writeFiles=!context.keepDraft&&['applied','undone','unchanged'].includes(result.planUpdate?.status);
+        return send(200,writeFiles?await exportSaved(result,context.graph,data.settings):result);
       }
       finally {if(asking) busy=false;}
     }catch(e) {

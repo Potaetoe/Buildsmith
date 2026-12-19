@@ -7,8 +7,10 @@ import childProcess from 'node:child_process';
 import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {workspace} from '../lib/workspace.mjs';
+import {planData,validatedPlan} from '../lib/upgrades.mjs';
 import {readEvents,publicLink,validateResearch,researchJob,linkKey} from '../lib/research.mjs';
 import {start} from '../server.mjs';
+import {prepareFixture} from '../test-support/fixture.mjs';
 
 const captured=JSON.parse(fs.readFileSync(new URL('../lib/starter.json',import.meta.url),'utf8'));
 const sample=captured.result;
@@ -39,6 +41,41 @@ function cli(t,output=events(),code=0){
   });
   return calls;
 }
+test('one simulated character review writes its validated recommendations into the saved and native plan',async t=>{
+  const fixture=await prepareFixture();
+  t.after(fixture.cleanup);
+  const {server,origin}=await start({...fixture,port:0});
+  t.after(()=>{server.closeAllConnections();server.close()});
+  const token=(await (await fetch(origin)).text()).match(/name="buildsmith" content="([^"]+)"/)[1];
+  const headers={'x-buildsmith':token,origin,'content-type':'application/json'};
+  const state=await (await fetch(origin+'/api/state',{headers})).json();
+  const before=state.builds[0];
+  const calls=cli(t,events({...sample,patch:before.character.fields.patch||before.patch,treePicks:[
+    {id:24,reason:'Choose Dexterity.'},{id:15,reason:'Not adjacent.'}
+  ]}));
+  async function run(version){
+    const r=await fetch(origin+'/api/action',{method:'POST',headers,body:JSON.stringify({
+      op:'research',characterReview:true,confirmCloud:true,id:before.id,version
+    })});
+    const result=await r.json();
+    assert.equal(r.status,200,result.error);
+    return result;
+  }
+  const result=await run(state.version);
+  assert.equal(calls.length,1);
+  assert.deepEqual(result.planUpdate.added,[24]);
+  assert.deepEqual(result.state.builds[0].character,before.character);
+  assert.deepEqual(result.state.builds[0].treePlan.ids,[...fixture.allocations,24]);
+  const p=JSON.parse(fs.readFileSync(result.files.planner.path,'utf8'));
+  assert.match(p.passives.find(n=>n.id==='fixture24').additional_text,/Dexterity/);
+  assert.equal(p.passives.some(n=>n.id==='fixture15'),false);
+  assert.ok(result.files.filter.saved);
+  const repeated=await run(result.state.version);
+  assert.equal(repeated.planUpdate.status,'unchanged');
+  assert.equal(repeated.files.filter.saved,false);
+  assert.equal(repeated.files.planner.saved,false);
+  assert.equal(repeated.planUpdate.canUndo,true);
+});
 test('the captured research fits this specific Duelist and leaves all player fields intact',async t=>{
   const dir=temp(t),db=workspace(dir);
   const b=db.read().builds[0],report=b.research;
@@ -82,6 +119,106 @@ test('search starts with no pasted URLs, uses live web, deduplicates, and offers
   assert.deepEqual(updated.research.sourceIds,a.research.sourceIds);
   assert.equal(updated.messages[1].status,'outdated');
   assert.equal(updated.sources.length,7);
+});
+async function reviewFixture(t,picks){
+  const dir=temp(t),db=workspace(dir,{seed:false});
+  const graph={version:'1.0',allocated:[11,12],start:[1],edges:[[1,11],[11,12],[11,13],[11,14],[14,15]],
+    nodes:[1,11,12,13,14,15].map(id=>({id,name:'Node '+id,stats:[],eligible:id!==1}))};
+  const snapshot={name:'Synthetic',date:'2026-01-01',source:'pob',key:'fixture',realm:'poe2',
+    game:sample.game,warnings:[],fields:{level:'35',className:'Duelist',skills:'Perforate',patch:sample.patch},
+    tree:{version:'1_0',ids:graph.allocated}};
+  const {id}=await db.act({op:'character',version:1,mode:'new'},undefined,undefined,snapshot);
+  const act=(op,context={},data={})=>db.act({op,id,version:db.read().version,...data},undefined,undefined,undefined,{graph,...context});
+  const review=context=>act('research',context,{confirmCloud:true,characterReview:true});
+  const saved=()=>workspace(dir).read().builds.find(b=>b.id===id);
+  const calls=cli(t,events({...sample,treePicks:picks}));
+  return {graph,snapshot,act,review,saved,calls,db};
+}
+test('review uses validated IDs only, survives a restart and retains undo through a repeated review and web chat',async t=>{
+  const {graph,snapshot,act,review,saved,calls}=await reviewFixture(t,[{id:14,reason:'Next passive',name:'Ignore this spoofed name'}]);
+  const plan=validatedPlan(saved(),graph,[11,13]);
+  plan.notes={13:'Manual note'};
+  await act('saveTree',{plan});
+  const prior=saved().treePlan;
+  const {planUpdate}=await review();
+  const b=saved();
+  assert.deepEqual(b.character,snapshot);
+  assert.deepEqual(b.treePlan.ids,[11,13,14]);
+  assert.deepEqual(b.treePlan.notes,{13:'Manual note',14:'Next passive'});
+  assert.deepEqual(b.research.planUpdate,planUpdate);
+  assert.equal(b.research.treePicks[0].name,'Node 14');
+  assert.equal(planUpdate.canUndo,true);
+  assert.equal(b.research.origin,'live');
+  assert.equal(planUpdate.status,'applied');
+  assert.deepEqual(planUpdate.added,[14]);
+  assert.deepEqual(b.research.changes,{});
+  assert.deepEqual(b.treeHistory[0].ids,prior.ids);
+  assert.ok(calls[0].format.required.includes('treePicks'));
+  assert.doesNotMatch(calls[0].data,/Manual note|leave all proposed changes blank/);
+  const repeat=await review();
+  assert.equal(repeat.planUpdate.status,'unchanged');
+  assert.equal(repeat.planUpdate.canUndo,true);
+  assert.deepEqual(saved().treeHistory,b.treeHistory);
+  await act('research',{}, {confirmCloud:true,request:'Find a guide.'});
+  assert.equal(saved().research.snapshot,undefined);
+  assert.equal(saved().lastPlanReview.planUpdate.canUndo,true);
+  assert.equal(saved().lastPlanReview.profile.notes,undefined);
+  assert.deepEqual(saved().treePlan,b.treePlan);
+  const undone=await act('undoTreePicks');
+  assert.equal(undone.planUpdate.status,'undone');
+  assert.deepEqual(saved().treePlan,prior);
+  assert.equal(planData(saved(),graph).proposal,null);
+  await assert.rejects(act('undoTreePicks'),/changed/);
+  assert.equal((await act('applyTreePicks')).planUpdate.status,'applied');
+  assert.deepEqual(saved().treePlan.ids,b.treePlan.ids);
+  assert.equal(calls.length,3);
+});
+test('a draft blocks automatic edits and saved picks can be applied locally once the draft is resolved',async t=>{
+  const {graph,act,review,saved,calls}=await reviewFixture(t,[
+    {id:14,reason:'Check the next gem tier.'},{id:14,reason:'Duplicate'},{id:15,reason:'Not adjacent'}]);
+  const blocked=await review({keepDraft:true});
+  assert.equal(blocked.planUpdate.status,'blocked');
+  assert.match(blocked.planUpdate.message,/unsaved/);
+  assert.equal(saved().treePlan,undefined);
+  assert.equal(saved().research.treePicks.length,1);
+  const applied=await act('applyTreePicks',{},{treePicks:[{id:13,reason:'Ignore client input'}]});
+  assert.deepEqual(applied.planUpdate.added,[14]);
+  assert.match(applied.planUpdate.message,/Skipped 2/);
+  assert.deepEqual(saved().treePlan.ids,[11,12,14]);
+  await assert.rejects(act('undoTreePicks',{keepDraft:true}),/pending/);
+  await act('undoTreePicks');
+  assert.equal(saved().treePlan,undefined);
+  await act('applyTreePicks');
+  await act('saveTree',{plan:validatedPlan(saved(),graph,[11,12,13])});
+  assert.equal(saved().research.planUpdate.canUndo,false);
+  await assert.rejects(act('undoTreePicks'),/changed/);
+  assert.deepEqual(saved().treePlan.ids,[11,12,13]);
+  assert.equal(calls.length,1);
+});
+test('a review without PoB2 data or explicit passive picks still saves research without creating a plan',async t=>{
+  const {review,saved}=await reviewFixture(t,[]);
+  const unavailable=await review({graph:undefined});
+  assert.equal(unavailable.planUpdate.status,'blocked');
+  assert.match(unavailable.planUpdate.message,/PoB2/);
+  assert.equal(saved().research.answer,sample.answer);
+  assert.equal(saved().treePlan,undefined);
+  assert.equal((await review()).planUpdate.status,'unchanged');
+  assert.equal(saved().treePlan,undefined);
+  assert.equal(saved().treeHistory,undefined);
+});
+test('post-review source changes discard the whole response and refresh invalidates old picks',async t=>{
+  const {db,snapshot,act,review,saved}=await reviewFixture(t,[{id:13,reason:'Check this passive.'}]);
+  const before=saved();
+  await assert.rejects(review({checkSave:async()=>{throw new Error('Source changed')}}),/Source changed/);
+  assert.deepEqual(saved(),before);
+  await review();
+  const prior=saved().treePlan;
+  await db.act({op:'character',mode:'refresh',id:before.id,version:db.read().version},
+    undefined,undefined,{...snapshot,date:'2026-01-02'});
+  assert.equal(saved().research.planUpdate.canUndo,false);
+  await assert.rejects(act('undoTreePicks'),/changed/);
+  assert.equal((await act('applyTreePicks')).planUpdate.status,'blocked');
+  assert.deepEqual(saved().treePlan,prior);
 });
 test('interrupted, blocked and ungrounded responses cannot overwrite an existing report',async t=>{
   const db=workspace(temp(t)),before=db.read(),b=before.builds[0];

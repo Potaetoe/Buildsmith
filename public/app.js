@@ -4,6 +4,7 @@ const token=$('meta[name=buildsmith]').content;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fields={className:'Class / ascendancy',level:'Level',goal:'Goal',skills:'Skills',rotation:'Rotation',gear:'Equipment',passives:'Passive tree',notes:'Notes'};
 const icons={
+ news:'M5 5h16v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9h2m2-4v14a2 2 0 0 1-2 2M10 9h7m-7 4h7m-7 4h4',
  search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2.5 5.5 6 6',
  people:'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm4-4a4 4 0 0 1 0 8m1 3a6 6 0 0 1 3 5v2',
  refresh:'M21 4v6h-6M3 20v-6h6m-6 0a9 9 0 0 0 16 4m2-8A9 9 0 0 0 5 6',
@@ -34,9 +35,122 @@ const modal=$('#modal');
 let state, active=localStorage.getItem('active'), section='overview',selected=[],busy=null,waiting='',timer;
 let web=true,review=false,requestMode='',lastError='',lastMode='',lastPrompt='',lastCharacterReview=false,filterPreview=null;
 const filterSettings=new Map();
+const overlay=matchMedia('(max-width:1120px)'),compact=matchMedia('(max-width:760px)');
+let assistantOpen=!overlay.matches,libraryOpen=false,preferAssistant=true;
+function syncPanes(){
+ const frame=$('.frame');
+ const overChat=overlay.matches&&assistantOpen&&Boolean(build());
+ frame.classList.toggle('assistant-closed',!assistantOpen||!build());
+ frame.classList.toggle('library-open',libraryOpen);
+ frame.classList.toggle('drawer-open',overChat||libraryOpen);
+ $('#main').inert=$('#compact').inert=overChat||libraryOpen;
+ $('#side').inert=overChat;
+ for(const t of document.querySelectorAll('[data-act=toggle-agent]')){
+   t.setAttribute('aria-controls','agent');t.setAttribute('aria-expanded',String(assistantOpen));
+   t.title=assistantOpen?'Hide Codex':'Show Codex';
+   if(!t.textContent.trim())t.setAttribute('aria-label',t.title);
+ }
+ const menu=$('#compact [data-act=toggle-library]');
+ if(menu){menu.setAttribute('aria-controls','side');menu.setAttribute('aria-expanded',String(libraryOpen))}
+}
+function closePanes(restore=false){
+ const wasLibrary=libraryOpen;
+ libraryOpen=false;
+ if(overlay.matches)assistantOpen=false;
+ syncPanes();
+ if(restore){
+    const target=wasLibrary?'#compact [data-act=toggle-library]':(compact.matches?'#compact':'.build-tools')+' [data-act=toggle-agent]';
+    $(target)?.focus({preventScroll:true});
+ }
+}
+overlay.addEventListener('change',()=>{assistantOpen=!overlay.matches&&preferAssistant;libraryOpen=false;syncPanes()});
+compact.addEventListener('change',()=>{libraryOpen=false;syncPanes()});
 const canFilter=b=>/^(?:path of exile 2|poe\s?2)$/i.test(b?.game?.trim());
 const reportByline=r=>({campaign:'Included campaign research · matched to your snapshot',live:'Live Codex search',starter:'Included research',session:'Codex workspace research'}[r.origin]||'Saved research');
 const staleReport=b=>b.research?.profile && Object.entries(b.research.profile).some(([k,v])=>b[k]!==v);
+const fileReceipts=new Map();
+const plannerSettings=new Map();
+const exportSettings=id=>({...filterSettings.get(id),goal:plannerSettings.get(id)??true});
+const keepDraft=()=>Boolean(window.hasTreeDraft?.(active));
+const heading=(title,tools='',hint='')=>`<header class="section-head"><div class="bar wrap"><h2>${esc(title)}</h2>${tools?`<div class="flex wrap">${tools}</div>`:''}</div>${hint?`<p class="hint">${esc(hint)}</p>`:''}</header>`;
+const reviewButton=(cls='solid')=>btn('review-character','Review & update plan','spark',cls);
+const reviewFor=b=>b.research?.snapshot?b.research:b.lastPlanReview;
+const fileBasis=b=>JSON.stringify([b.character?.date,b.treePlan?.date,b.level,b.patch,b.className,b.name,b.skills,b.goal,b.rotation,b.gear,b.passives]);
+function receiptFor(b){
+ const entry=fileReceipts.get(b.id);
+ return entry?.basis===fileBasis(b)?entry.files:null;
+}
+function rememberFiles(b,files){
+ if(files)fileReceipts.set(b.id,{basis:fileBasis(b),files:{...receiptFor(b),...files}});
+}
+function fileStatus(files){
+ if(!files)return '';
+ const items=Object.entries(files);
+ const failed=items.some(([,f])=>f.error);
+ const title=failed?'Check file placement':items.length===2?'Planner and filter saved to the PoE2 folder':items[0][0]==='planner'?'Planner saved to the PoE2 folder':'Loot filter saved to the PoE2 folder';
+ return `<details class="notice file-status ${failed?'failure':''}" ${failed||items.length===1?'open':''}><summary>${icon(failed?'help':'check',16)}${title}</summary>
+ ${items.map(([kind,f])=>`<div class="file-row"><strong>${kind==='planner'?'Planner':'Loot filter'} · ${f.error?'Could not save':f.saved?'Saved':'Already saved'}</strong>
+ ${f.error?`<p>${esc(f.error)}</p>`:`<p>${esc(f.path)}</p><p>Choose <b>${esc(f.name||f.filename.replace(/\.filter$/i,''))}</b> in PoE2.</p>`}
+ ${f.warnings?.length?`<details><summary>${f.warnings.length} ${f.warnings.length===1?'check':'checks'}</summary>${f.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</details>`:''}</div>`).join('')}</details>`;
+}
+function planSummary(b,compact=false){
+ if(!b.character)return '';
+ const r=reviewFor(b),update=r?.planUpdate;
+ const relevant=!update?.superseded&&r?.origin==='live'&&r.snapshot===b.character.date&&(!r.profile||r.profile.goal===b.goal);
+ const picks=relevant?r.treePicks||[]:[];
+ const receipt=receiptFor(b);
+ const saved=Boolean(b.treePlan);
+ const canApply=picks.length&&(!update||['blocked','undone'].includes(update.status));
+ const changes=relevant&&update?.canUndo?update.added:[];
+ const details=picks.filter(p=>changes.includes(p.id)||canApply);
+ const hasUpdate=relevant&&update&&(!saved||update.canUndo||update.status!=='applied');
+ const title=hasUpdate?update.message:canApply?'The last review has passive suggestions ready to add.':saved?'Your passive plan is saved separately from your character.':'Your plan starts with the imported passives.';
+ const actions=(section!=='tree'?btn('tab','Passive tree','tree','','tree'):'')+
+   (canApply?btn('apply-picks','Apply to plan','check','solid'):'')+
+   (relevant&&update?.canUndo?btn('undo-picks','Undo Codex changes','hist'):'')+
+   (section!=='tree'?btn('planner','Save .build to PoE2','export'):'');
+ if(compact&&!canApply&&!hasUpdate&&!receipt)return '';
+ return `<section class="plan-summary ${compact?'compact':''}">
+ <div class="flex plan-label">${icon('tree')}<h3>${changes.length?'Codex updated your plan':'Passive plan'}</h3>${b.treePlan?.date?`<small>${esc(date(b.treePlan.date))}</small>`:''}</div>
+ <p role="status">${esc(title)}</p>
+ ${details.length?`<${compact?'details':'div'} class="picks">${compact?`<summary>Review ${details.length} passive choices</summary>`:''}${details.map(p=>`<div><b>${p.name?esc(p.name)+' · ':''}#${esc(p.id)}</b><span>${esc(p.reason)}</span></div>`).join('')}</${compact?'details':'div'}>`:''}
+ ${keepDraft()?'<p class="character-warning">Save or discard your tree edits before changing the saved plan.</p>':''}
+ ${actions?`<div class="flex wrap">${actions}</div>`:''}
+ ${fileStatus(receipt)}
+ </section>`;
+}
+function treeReceipt(b){
+ const content=planSummary(b,true);
+ if(!content)return '';
+ const files=receiptFor(b);
+ const failed=Object.values(files||{}).some(f=>f.error);
+ const update=reviewFor(b)?.planUpdate;
+ const title=failed?'Check file placement':
+    !update?.superseded&&update?.canUndo?'Codex updated your plan · Review or undo':
+    !update?.superseded&&update?.status==='undone'?'Codex changes undone · Review details':
+    files?'PoE2 files · View placement details':'Review passive suggestions';
+ return `<details class="tree-change" ${failed?'open':''}><summary>${esc(title)}</summary>${content}</details>`;
+}
+function newsView(b){
+ const r=b.news;
+ const running=busy&&requestMode==='news';
+ const action=running?btn('stop','Stop search','stop'):btn('explore-news','Explore game news','news','solid');
+ const head=heading('Game news',action,'Codex checks PoE2 announcements, patch notes and player discoveries against your build. This uses one live review and leaves your plan unchanged.');
+ const status=running?`<div class="notice progress" role="status"><span class="spinner"></span>Looking for changes that affect your build and new ways to play it.</div>`:
+   lastError&&lastMode==='news'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous report is still here.':''}</div>`:'';
+ if(!r)return head+status+`<div class="empty">${icon('news',32)}<h3>What changed for ${esc(b.className||b.name)}?</h3><p>Find an upgrade you can test now or a reason to play the build again. Each idea includes a tradeoff, a test and dated sources.</p></div>`;
+ const stale=r.snapshot!==b.character?.date||r.planDate!==b.treePlan?.date||Object.entries(r.profile||{}).some(([k,v])=>!['name','notes'].includes(k)&&b[k]!==v);
+ const source=s=>`<div class="news-source"><div><strong>${esc(s.title)}</strong><small>${esc([s.author,s.published,s.patch&&s.patch!=='unknown'?'Patch '+s.patch:'',({live:'Live',upcoming:'Upcoming',theory:'Player theory'})[s.status]].filter(Boolean).join(' · '))}</small></div>${sourceLink(s)}</div>`;
+ return head+status+`<section class="ref report"><div class="flex wrap report-meta">${icon('news')}<strong>News for your build</strong><span>${esc(date(r.date))}</span><span>${r.searches} searches</span></div>
+ ${stale?'<p class="stale">Your build has changed. Refresh the news before testing these ideas.</p>':''}
+ <p class="preserve">${esc(r.answer)}</p>
+ ${r.checks?.length?`<details><summary>What to verify (${r.checks.length})</summary><ul class="lines">${r.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>`:''}
+ </section>${r.ideas.map((idea,index)=>`<article class="ref idea"><div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${idea.kind==='replay'?'Replay':'Upgrade'} · ${esc(idea.title)}</h3></div>
+ <p>${esc(idea.change)}</p><p><b>Try this</b> · ${esc(idea.test)}</p><p class="hint"><b>Tradeoff</b> · ${esc(idea.tradeoff)}</p>
+ ${idea.sourceIds.map(i=>source(r.sources[i])).join('')}
+ <div class="flex wrap">${btn('save-idea','Save idea to notes','book','',String(index))}${btn('discuss-idea','Ask about this idea','chat','plain',String(index))}</div></article>`).join('')}
+ <details class="ref"><summary>All news sources (${r.sources.length})</summary>${r.sources.map(source).join('')}</details>`;
+}
 function sourceLink(s){
  try{
    const link=new URL(s.link);
@@ -62,13 +176,15 @@ async function act(op,data={},signal) {
   if(busy && signal!==busy.signal)throw new Error('Finish or stop the current request first.');
   const result=await api('action',{version:state.version,id:active,op,...data},signal);
   state=result.state;
+  if(result.files)rememberFiles(state.builds.find(b=>b.id===result.id),result.files);
   if(active!==result.id || !build())choose(state.builds.find(b=>b.id===result.id&&!b.archived)?.id || state.builds.find(b=>!b.archived)?.id);
   selected=selected.filter(id=>build()?.sources.some(s=>s.id===id));
   return result;
 }
 function sidebar(){
  const list=state.builds.filter(b=>!b.archived);
- $('#side').innerHTML=`<div class="brand"><img src="mark.svg" width="35" height="35" alt="">Buildsmith</div>
+ $('#compact').innerHTML=`${btn('toggle-library','Library','book','plain')}<strong>Buildsmith</strong>${build()?btn('toggle-agent','Codex','spark','plain'):''}`;
+ $('#side').innerHTML=`<div class="brand"><img src="mark.svg" width="35" height="35" alt="">Buildsmith${btn('close-panes','','close','ghost','','Close library')}</div>
  <div class="nav-wrap">${btn('characters','My characters','people','solid full')}${btn('new','New build','plus','full new-build')}
  <div class="caption spaced">My builds <span>${list.length}</span></div>
  <nav>${list.map(b=>`<button data-act="select" data-value="${b.id}" class="build-item ${b.id===active?'on':''}">
@@ -78,6 +194,7 @@ function sidebar(){
  <div class="storage">${icon('refresh',17)}<span id="sync-status" role="status">${esc(syncLabel)}</span></div>`;
 }
 function overview(b){
+ const tools=b.character?reviewButton():btn('research','Find player builds','search','solid');
  const block=(key,ic,html,cls='')=>`<section class="build-block ${cls}"><div class="block-head">${icon(ic)}<h3>${fields[key]}</h3>
  ${btn('edit','','edit','ghost tiny',key,'Edit '+fields[key].toLowerCase())}</div>${html||btn('edit','Add '+fields[key].toLowerCase(),'plus','plain muted',key)}</section>`;
  const split=b.rotation.split(/\s*(?:→|->|›)\s*/);
@@ -91,8 +208,9 @@ function overview(b){
    if(key==='passives'&&b.character)return `<details class="gear-row"><summary>Show allocations and node details</summary><div class="preserve">${esc(b[key])}</div></details>`;
    return `<div class="preserve">${esc(b[key])}</div>`;
  };
- return `<div class="overview">
+ return heading('Build overview',tools)+`<div class="overview">
  ${b.character?characterPanel(b):''}
+ ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
  ${block('goal','target',paragraph('goal'),'wide goal')}
  ${block('rotation','flow',rotation,'wide')}
  ${block('skills','bolt',b.skills&&`<ul class="lines">${b.skills.split('\n').filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`)}
@@ -102,8 +220,7 @@ function overview(b){
  </div>`;
 }
 function sources(b){
- return `<div class="bar"><h2>Player builds & tips</h2>${btn('add-source','Add source','plus','solid')}</div>
- <p class="hint">Check up to five sources to include them in your next request. Select one to copy from it.</p>${b.sources.length?b.sources.map(s=>`<section class="ref">
+ return `${heading('Sources',btn('add-source','Add source','plus','solid'),'Attach up to five sources for Codex to compare, or select one to copy specific fields.')} ${b.sources.length?b.sources.map(s=>`<section class="ref">
  <div class="flex"><input type="checkbox" data-source="${s.id}" aria-label="Include ${esc(s.title)}" ${selected.includes(s.id)?'checked':''}><strong>${esc(s.title)}</strong><small>${s.research?'Research':kinds[s.kind]}</small>${btn('remove-source','','trash','ghost tiny',s.id,'Remove source')}</div>
  <p>${esc(s.summary)}</p>${s.research?sourceLink(s):''}
  ${s.warnings.map(w=>`<p class="hint">${esc(w)}</p>`).join('')}
@@ -114,9 +231,9 @@ function researchView(b){
  const r=b.research;
  const list=(r?.sourceIds||[]).map(id=>b.sources.find(s=>s.id===id)).filter(Boolean);
  const running=busy&&requestMode==='research';
- const start=running?btn('stop','Stop search','stop','outline'):btn('research',r?'Search again':'Find player builds','search','solid');
- const header=`<div class="bar wrap"><h2>Player research</h2>${start}</div>
- <p class="hint">Codex searches the web using your build and goal. Each search uses your Codex account.</p>
+ const start=running?btn('stop','Stop search','stop','outline'):btn('research','Find player builds','search',b.character?'':'solid')+(b.character?reviewButton():'');
+ const header=`${heading('Research',start,b.character?'Find player builds for advice only. Review & update plan also saves valid passive picks and writes both PoE2 files.':'Codex searches the web using your build and goal. Each search uses your Codex account.')}
+ ${planSummary(b)}
  ${running?`<div class="notice progress" role="status"><span class="spinner"></span>Searching for player builds and checking their advice…</div>`:''}
  ${lastError && lastMode==='research'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous results are still here.':''}</div>`:''}`;
  if(!r)return header+`<div class="empty">${icon('search',29)}<h3>Find ideas for ${esc(b.name)}</h3><p>Start a search to compare players’ setups. You’ll see what to try now, what to save for later and who suggested it.</p></div>`;
@@ -125,7 +242,7 @@ function researchView(b){
  <div class="flex wrap report-meta">${icon('spark',16)}<strong>${esc(reportByline(r))}</strong><span>${esc(date(r.date))}</span>${r.searches>0&&r.origin==='live'?`<span>${r.searches} ${r.searches===1?'search':'searches'}</span>`:''}</div>
  ${staleReport(b)?`<p class="stale">You’ve changed this build since the last search. Run it again for an updated plan.</p>`:''}
  <p class="preserve">${esc(r.answer)}</p>
- ${b.character?btn('tab','Compare on passive tree','tree','outline','tree'):''}
+
  ${r.origin==='starter'&&!staleReport(b)&&Object.keys(r.changes||{}).length&&!b.messages.some(m=>m.starter&&m.status==='pending')?btn('proposeStarter','Review starter changes','arrow','outline'):''}
  ${r.checks?.length?`<details class="checks"><summary>What to verify in game (${r.checks.length})</summary><ul class="lines">${r.checks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}
  ${missing?`<small>${missing===1?'One source has':missing+' sources have'} been removed from this build.</small>`:''}</section>`;
@@ -153,7 +270,7 @@ function lootPriority(t){
  const [key,symbol]=marks[label];
  return `<li><span class="marker ${key}"><i aria-hidden="true">${symbol}</i>${esc(label)}</span><span>${esc(rest.join(' – '))}</span></li>`;
 }
-async function loadFilter(){
+async function loadFilter(autoInstall=true){
  const el=$('#loot-preview'), b=build();
  if(!el||!canFilter(b))return;
  const version=state.version;
@@ -164,19 +281,19 @@ async function loadFilter(){
  el.dataset.request=request;
  const valid=()=>el.isConnected&&el.dataset.request===request&&b.id===active&&version===state.version;
  try{
-   const result=await api('filter',{id:b.id,...settings,version});
+   const result=await api('filter',{id:b.id,...settings,version,autoInstall});
    if(!valid())return;
    filterPreview=result;
+   if(result.placement)rememberFiles(b,{filter:result.placement});
+   const placement=result.placement||receiptFor(b)?.filter;
    const current=el.contains(document.activeElement)?document.activeElement.id:null;
    const selector=(key,title)=>`<label class="field">${title}<select id="filter-${key}" data-setting="${key}">
      ${Object.entries(result.options[key]).map(([k,v])=>`<option value="${esc(k)}" ${settings[key]===k?'selected':''}>${esc(v)}</option>`).join('')}
    </select></label>`;
    const resolved=['focus','stage'].map(k=>result.options[k][result[k]]||result[k]).join(' · ');
-   el.innerHTML=`<div class="bar wrap"><h2>PoE2 loot filter</h2><div class="flex wrap">
-     ${btn('download-filter','Download .filter','export',result.canInstall?'':'solid')}
-     ${result.canInstall?btn('install-filter','Save to PoE2','check','solid'):''}</div></div>
-     <div id="install-status" class="notice" role="status" hidden></div>
-     <p class="hint">Buildsmith highlights likely upgrades and keeps all drops visible. Generation runs on this PC.</p>
+   const actions=btn('download-filter','Download .filter','export')+(!placement||placement.error?btn('retry-filter',placement?'Retry save':'Save to PoE2','refresh','solid'):'');
+   el.innerHTML=heading('Loot filter',actions,'Opening this tab or changing a setting saves the filter to PoE2. All drops stay visible.')+
+     (placement?fileStatus({filter:placement}):'<p class="notice">The build changed. Save the updated filter to PoE2.</p>')+`
      <div class="filter-controls">${selector('focus','Weapon focus')}${selector('stage','Progression')}</div>
      <section class="ref goal">
        <div class="block-head">${icon('filter')}<h3>${esc(resolved)}</h3></div>
@@ -185,10 +302,7 @@ async function loadFilter(){
        <details class="filter-code"><summary>Preview ${esc(result.filename)}</summary><pre>${esc(result.content)}</pre></details>
      </section>
      <section class="ref install"><h3>Use in Path of Exile 2</h3>
-     ${result.canInstall?'<p>Save to PoE2 adds a new file to your game folder. It leaves existing filters and your active selection alone.</p>':''}
-     <ol><li>Open <b>Options → Game → Item Filter</b> and click the folder icon.</li>
-     <li>If you chose Download, copy the <b>.filter</b> file into that folder.</li>
-     <li>Refresh the filter list and select <b>${esc(result.filename.replace(/\.filter$/i,''))}</b>.</li></ol></section>`;
+     <p>${placement?.error?'Download the file and place it in the folder opened by the in-game filter button. ':''}Open <b>Options → Game → Item Filter</b>. Refresh the list and select <b>${esc((placement?.filename||result.filename).replace(/\.filter$/i,''))}</b>.</p></section>`;
    if(current)document.getElementById(current)?.focus({preventScroll:true});
  }catch(error){
    if(valid())el.innerHTML=`<div class="notice failure" role="alert">${esc(error.message)}</div>${btn('retry-filter','Try again','hist')}`;
@@ -198,8 +312,8 @@ async function loadFilter(){
 }
 let filterRequest=0;
 function historyView(b) {
- return `<div class="bar"><h2>Version history</h2>${b.history.length?btn('restore','Undo last edit','hist','',b.history[0].id):''}</div>
- <p class="hint">Each entry holds the build from before that edit. Restoring it also saves your current version.</p>
+ return `${heading('History',b.history.length?btn('restore','Undo last edit','hist','',b.history[0].id):'','Restore an earlier build edit here. Compare previous passive plans in Passive tree.')}
+ ${b.character?planSummary(b,true):''}
  ${b.history.length?b.history.map(h=>`<section class="ref"><div class="flex"><strong>${esc(h.reason)}</strong><small>${date(h.date)}</small></div>
  <p>${h.changed.map(k=>esc(fields[k]||k)).join(' · ')}</p>
  ${h.sourceNames.length?`<p class="hint">From ${esc(h.sourceNames.join(', '))}</p>`:''}
@@ -222,7 +336,7 @@ async function showCodex(){
   here.outerHTML='<div class="choices">'+rows({Installation:s.installed?'codex-cli '+s.version:'Unavailable',Login:s.signedIn?'Signed in':'Unconfirmed',Capabilities:s.supported?'Structured reviews supported':'Unconfirmed',Network:s.restricted?'Restricted by host':'No host restriction reported'})+'</div>'+
     messages.map(t=>'<p class="character-warning">'+esc(t)+'</p>').join('')+
     '<p class="hint">Installation and login checks use no model calls. A live character review uses your Codex account and web search. Only a completed search with usable sources replaces a previous report.</p><div class="actions">'+btn('close','Close','','plain')+btn('codex-status','Recheck','refresh')+
-    (build()?.character&&s.signedIn&&s.supported&&!s.restricted?btn('cli-review','Run live review','spark','solid'):'')+'</div>';
+    (build()?.character&&s.signedIn&&s.supported&&!s.restricted?btn('cli-review','Review & update plan','spark','solid'):'')+'</div>';
  }catch(e){if(here.isConnected)here.textContent=e.message}
 }
 
@@ -233,6 +347,7 @@ async function mountTree(b,external=null){
  try{
    const view=await api('tree',request);
    if(!container.isConnected)return;
+   if(busy){$('#tree-panel').innerHTML='<div class="notice">Finish the current request before editing passives.</div>';return}
    if(view.warning)view.graph.warnings.push(view.warning);
    if(external){
      view.proposal={ids:external.ids,label:'Imported planner · '+external.name};
@@ -240,13 +355,24 @@ async function mountTree(b,external=null){
    }
    const panel=$('#tree-panel');
    await window.showPassiveTree(panel,{build:b,api,...view,external:Boolean(external),
-    save:async ids=>{
-      const r=await api('save-tree',{...request,ids});
-      state=r.state;request.version=state.version;
-      notify('Tree plan saved. Your character and PoB2 save are unchanged.');
+    save:async (ids,fromReview)=>{
+      const settings=exportSettings(b.id);
+      const r=fromReview?await api('action',{...request,op:'applyTreePicks',settings}):
+        await api('save-tree',{...request,ids,settings});
+      const updated=r.state.builds.find(item=>item.id===b.id);
+      rememberFiles(updated,r.files);
+      if(r.state.version>=state.version)state=r.state;
+      request.version=r.state.version;
+      if(fromReview&&!r.files)throw new Error(r.planUpdate?.message||'Check the latest review before applying it.');
+      if(panel.isConnected){
+        if(Object.values(r.files).some(f=>f.error))notify('Plan saved. Check the file placement warning.');
+      }
+      return r.files;
     },
+    afterSave:()=>{if(panel.isConnected&&$('#tree-receipt'))$('#tree-receipt').innerHTML=treeReceipt(build())},
     exportPlan:ids=>exportPlanner(ids)
    });
+   if(panel.isConnected&&$('#tree-receipt'))$('#tree-receipt').innerHTML=treeReceipt(b);
  }catch(e){
    if(container.isConnected)$('#tree-panel').innerHTML='<p class="notice failure">'+esc(e.message)+'</p>';
  }
@@ -257,32 +383,31 @@ async function exportPlanner(ids){
  if(!b?.character)throw new Error('Import your character from PoB2 first.');
  const meta={id:b.id,version:state.version,ids};
  const target=/eviscerate/i.test(b.goal);
- dialog('Export to PoE2', '<p class="hint">Create a native .build file with the selected passives, gem links and gear hints. In-game guidance leaves your character unchanged.</p>'+
-    (target?'<label class="flex planner-option"><input id="plan-goal" type="checkbox" checked> Include Eviscerate from level 41</label>':'')+
-    '<div id="plan-body"></div>',true);
+ dialog('PoE2 planner file', '<p class="hint">Buildsmith saves this selection to the game folder automatically. Changing the milestone creates a separate plan.</p>'+
+    (target?`<label class="flex planner-option"><input id="plan-goal" type="checkbox" ${plannerSettings.get(b.id)!==false?'checked':''}> Include Eviscerate from level 41</label>`:'')+
+    '<div id="plan-body" aria-live="polite"></div>',true);
  const host=$('#plan-body');
  let revision=0;
  async function refresh(){
    const seq=++revision;
-   const body={...meta,goal:!!$('#plan-goal')?.checked};
+   const body={...meta,goal:!!$('#plan-goal')?.checked,autoInstall:true};
+   if(target)plannerSettings.set(b.id,body.goal);
    host.textContent='Matching passive and gem IDs in Path of Building 2…';
    try{
     const p=await api('planner',body);
     if(!host.isConnected||revision!==seq)return;
-    host.innerHTML='<section class="ref planner-result"><h3>'+esc(p.summary)+'</h3><p class="hint">'+esc(p.filename)+'</p>'+
-      p.warnings.map(w=>'<p class="character-warning">'+esc(w)+'</p>').join('')+
+    if(!ids){
+      rememberFiles(b,{planner:p.placement});
+      const status=$('.plan-summary .file-status');
+      if(status)status.outerHTML=fileStatus(receiptFor(b));
+    }
+    host.innerHTML=fileStatus({planner:p.placement})+
+      '<section class="ref planner-result"><h3>'+esc(p.summary)+'</h3>'+
       '<details><summary>Inspect planner JSON</summary><pre>'+esc(p.content)+'</pre></details></section>'+
-      '<p>Place the file in <b>Documents / My Games / Path of Exile 2 / BuildPlanner</b>. Open the in-game planner and select <b>'+esc(p.plan.name)+'</b>.</p>'+
-      '<p class="hint">Each changed plan gets a new filename. Existing files are preserved.</p><div id="plan-status" role="status"></div>'+
-      '<div class="actions wrap">'+btn('close','Close','','plain')+btn('plan-download','Download .build','export',p.canInstall?'outline':'solid')+(p.canInstall?btn('plan-install','Save to PoE2','check','solid'):'')+'</div>';
+      (p.placement.error?'<p>Save the download to <b>Documents / My Games / Path of Exile 2 / BuildPlanner</b>.</p>':'')+
+      '<div class="actions wrap">'+btn('plan-download','Download .build','export')+(p.placement.error?btn('plan-retry','Retry save','refresh'):'')+btn('close','Done','check','solid')+'</div>';
     $('[data-act=plan-download]').onclick=()=>saveFile(p.filename,p.content,'application/octet-stream');
-    if(p.canInstall)$('[data-act=plan-install]').onclick=async e=>{
-       const button=e.currentTarget;button.disabled=true;
-       try{
-         const written=await api('install-planner',{...body,filename:p.filename});
-         if(host.isConnected&&revision===seq)$('#plan-status').textContent=(written.saved?'Saved ':'Already installed · ')+written.filename;
-       }catch(e){notify(e.message);button.disabled=false}
-    };
+    if(p.placement.error)$('[data-act=plan-retry]').onclick=refresh;
    }catch(e){if(host.isConnected&&revision===seq)host.textContent=e.message}
  }
  if(target)$('#plan-goal').onchange=refresh;
@@ -311,20 +436,23 @@ function importPlanner(){
  };
 }
 
-function main(){
+function main(installFilter=false){
  $('.frame').classList.toggle('tree-page',section==='tree');
+ syncPanes();
  const b=build();
  if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
- $('#main').innerHTML=`<header class="top"><div class="crumb">${icon('book')}<span>Library</span><span> / </span><strong>${esc(b.game)}</strong></div>
- <div class="flex">${btn('duplicate','','copy','ghost','','Duplicate build')}${btn('export','Export','export')}${btn('edit','Edit build','edit','outline')}${btn('options','','dots','ghost','','More build actions')}</div></header>
- <div class="canvas">
- <div class="banner"><div class="intro"><div class="caption">${esc(b.game)}${b.patch?' &nbsp; / &nbsp; '+esc(b.patch):''}</div><h1>${esc(b.name)}</h1>
- <div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div></div>
- <div class="tabs">${[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['research','Research','search'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']].map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}${id==='sources'?`<small>${b.sources.length}</small>`:''}</button>`).join('')}</div>
- ${section==='overview'?overview(b):section==='tree'?'<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree…</p></div><div class="actions">'+btn('import-plan','Compare a .build','import','plain')+btn('planner','Export saved plan','export','outline')+'</div></div>':section==='sources'?sources(b):section==='research'?researchView(b):section==='filter'&&canFilter(b)?'<div id="loot-preview"><p class="hint">Preparing filter…</p></div>':historyView(b)}
- </div>`;
+ const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['research','Research','search'],['news','Game news','news'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
+  research:researchView,news:newsView,sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
+ $('#main').innerHTML=`<header class="banner">
+ <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
+ <h1>${esc(b.name)}</h1><div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div>
+ <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${btn('toggle-agent','','chat','ghost','',assistantOpen?'Hide Codex':'Show Codex')}</div></header>
+ <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
+ <div class="canvas">${views[section](b)}</div>`;
+ syncPanes();
  if(section==='tree')void mountTree(b);
- if(section==='filter'&&canFilter(b))void loadFilter();
+ if(section==='filter'&&canFilter(b))void loadFilter(installFilter);
 }
 
 const agentName=p=>p==='codex'?'Codex':p==='commands'?'Build tools':'Saved assistant';
@@ -338,28 +466,27 @@ function chat(scroll=true) {
  const b=build(),panel=$('#agent'),draft=$('#request')?.value||'';
  if(!b){panel.innerHTML='';return}
  const suggestions=[['Plan my next upgrades','target'],['Improve my rotation','flow']];
- const searching=busy&&requestMode==='research';
+ const searching=busy&&['research','news'].includes(requestMode);
  const researchLabel=b.research?reportByline(b.research):'';
- const header=busy?btn('stop',searching?'Stop search':'Stop request','stop','outline full'):section==='research'?
-   btn('tab','View build','grid','full','overview'):btn('research','Find player builds','search','solid full');
- panel.innerHTML=`<header class="top"><h2>${icon('spark',21)}Codex assistant</h2>${btn('chat-settings','','dots','ghost','','Chat settings')}</header>
- <div class="engine">${header}
- <p class="hint">${busy?'You can cancel before the response is saved.':'Uses your Codex account. OpenAI receives your build, recent chat and selected sources.'}</p></div>
+ const header=busy?btn('stop',searching?'Stop search':'Stop request','stop','outline full'):btn('research','Find player builds','search','full')+btn('tab','Game news','news','full','news');
+ panel.innerHTML=`<header class="top"><h2>${icon('spark',21)}Codex assistant</h2><div class="flex">${btn('chat-settings','','dots','ghost','','Chat settings')}${btn('toggle-agent','','close','ghost','','Hide Codex')}</div></header>
+ <div class="engine"><div class="engine-tools">${header}</div>
+ <p class="hint">${busy?'You can cancel before the response is saved.':'Chat uses your Codex account and shares build details, recent chat and attached sources.'}</p></div>
  <div id="log" aria-live="polite">
  ${!b.messages.length&&!busy?`<div class="welcome">
  <h2>${b.research?'Research for your build':'What should we change?'}</h2>
  <p>${b.research?esc(staleReport(b)?'Your build has changed. Run a new search to update the plan.':b.research.answer.slice(0,190).trim()+(b.research.answer.length>190?'…':'')):'Find player builds matching your skills and goal, or ask a question below. Codex will look for relevant guides and explain what to try.'}</p>
  ${b.research?`<button type="button" class="research-link" data-act="tab" data-value="research">${icon('book')}<span>View research<small>${esc(researchLabel)} · ${esc(date(b.research.date))}</small></span>${icon('arrow')}</button>`:''}
  <div class="suggestions">${suggestions.map(([t,i])=>btn('suggest',t,i,'',t)).join('')}
- ${canFilter(b)?btn('tab','Build a loot filter','filter','','filter'):''}</div></div>`:''}
+ ${canFilter(b)?btn('tab','Loot filter','filter','','filter'):''}</div></div>`:''}
  ${b.messages.map(m=>m.role==='user'?`<div class="user">${esc(m.content)}</div>`:`<article class="reply">
  <small>${icon('spark',15)} ${m.starter?'Included research':agentName(m.provider)}${m.review?' · Self-reviewed':''}</small>
  <div class="preserve">${esc(m.content)}</div>${m.sourceNames?.length?`<details class="credit"><summary>${m.sourceNames.length} source${m.sourceNames.length===1?'':'s'}</summary><ul>${m.sourceNames.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></details>`:''}
  ${m.checks?.length?`<ul>${m.checks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}${proposal(m,b)}</article>`).join('')}
- ${busy?`<div class="user">${esc(waiting)}</div><div class="pulse progress"><span class="spinner"></span>${searching?'Searching the web for player builds…':'Preparing a response…'}</div>`:''}
+ ${busy?`<div class="user">${esc(waiting)}</div><div class="pulse progress"><span class="spinner"></span>${requestMode==='news'?'Checking game news…':searching?'Searching the web for player builds…':'Preparing a response…'}</div>`:''}
  ${lastError?`<div class="notice failure" role="alert">${esc(lastError)}${lastMode==='research'?btn('retry','Retry search','hist','plain'):''}</div>`:''}</div>
  <form id="ask"><div class="attach">
- <label class="flex hint" title="Search for other players’ builds and tips with Codex"><input type="checkbox" id="web" ${web?'checked':''} ${busy?'disabled':''}>Web search</label>
+ <label class="flex hint" title="Search for other players’ builds and tips with Codex"><input type="checkbox" id="web" ${web?'checked':''} ${busy?'disabled':''}>Web in chat</label>
  <div class="flex">${btn('attach',selected.length?selected.length+' attached':'Add source','link','plain')}${selected.length?btn('detach','','close','ghost tiny','','Clear sources'):''}</div></div>
  ${!web?`<label class="flex hint" id="review-option"><input type="checkbox" id="review" ${review?'checked':''} ${busy?'disabled':''}>Draft &amp; review · 2 model calls</label>`:''}
  <div class="composer"><textarea maxlength="4000" aria-label="Message" id="request" rows="3" placeholder="${web?'Ask Codex about player builds…':'Ask about your saved build…'}" ${busy?'disabled':''}>${esc(draft)}</textarea>
@@ -368,7 +495,7 @@ function chat(scroll=true) {
 }
 function render(reset=false){
  const draft=reset?'':$('#request')?.value||'';
- sidebar();main();chat();if($('#request'))$('#request').value=draft;
+ sidebar();main();chat();syncPanes();if($('#request'))$('#request').value=draft;
  if(reset)$('#main').scrollTop=0;
 }
 function dialog(title,body,large=false){
@@ -417,7 +544,7 @@ async function inspect(form) {
 }
 const characterAPI=(op,options={})=>api('characters',{op,...options});
 const characterSource=c=>c.fromGame?'GGG via PoB2':c.source==='file'?'PoB2 export':'PoB2 save';
-const reviewNotice=()=>`Codex receives the imported setup, available PoB2 totals, nearby passives, patch and goal. ${web?'Web search looks up builds using game terms.':'Web search is off.'}`;
+const reviewNotice=()=>`Codex searches with your imported setup and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
 function characterCounts(c){
  return `<div class="character-counts">${[['equipment','Equipped'],['skills','Skill groups'],['passives','Passives']].map(([key,name])=>
   `<span><b>${esc(c.counts[key]??'—')}</b> ${name}</span>`).join('')}</div>`;
@@ -434,21 +561,20 @@ function characterPanel(b){
  <h3>${characterSource(c)}${c.source==='file'?' snapshot':' · linked'}</h3>
  <small>${esc([c.league,(c.modified?'Source saved '+date(c.modified):'Imported '+date(c.date))].filter(Boolean).join(' · '))}</small></div></div>
  <div class="flex wrap">${c.source==='file'?btn('characters','New import','import'):btn('refresh-character','Refresh','refresh')}
- ${btn('review-character','Review with Codex','spark','outline')}</div></div>
+ </div></div>
  ${characterCounts(c)}
- <div class="flex wrap">${btn('tab','Compare passives','tree','outline','tree')}${btn('planner','Export .build','export','plain')}</div>
  ${c.pobTotals?'<details class="character-details"><summary>Matched PoB2 configuration</summary><p>'+esc(c.pobTotals)+'</p><small>Verify in-game Spirit and resistances. PoB2 assumptions can differ from your campaign.</small></details>':''}
  ${b.research?.origin==='campaign'&&!staleReport(b)?btn('tab','See campaign research','book','plain','research'):''}
- ${c.source==='pob'?'<p class="hint">'+(c.fromGame?'Reimport in PoB2 to update this character.':'Save over this build in PoB2 to update it here.')+' Edited plans wait for your approval.</p>':''}
+ ${c.source==='pob'?'<p class="hint">'+(c.fromGame?'Reimport in PoB2 to update this character.':'Save over this build in PoB2 to update it here.')+' Review conflicting edits before syncing.</p>':''}
  ${changed?'<p class="character-warning">Your plan has changed. Review uses the original imported setup with your current goal.</p>':''}
  ${characterDetails(c)}
- <p class="hint">${reviewNotice()}</p></section>`;
+ <p class="hint review-notice">${reviewNotice()}</p></section>`;
 }
 async function reviewCharacter(){
  if(!build()?.character)throw new Error('Choose an imported character first.');
  const request='Review my imported character. Identify the biggest issue for my level and goal. Rank three realistic upgrades and give me one change to test now. Separate later upgrades and flag missing information.'+
-   (web?' Compare my setup with current player builds and explain which tricks apply.':'');
- await ask(request,web?'research':'codex',[],true);
+   ' Compare my setup with current player builds and add compatible passive picks to my plan.';
+ await ask(request,'research',[],true);
 }
 
 // Each request belongs to one dialog. A response after closing it cannot replace a later preview.
@@ -536,7 +662,7 @@ async function openCharacters(target=null){
      `<p class="hint">${esc(note)} Your goal and notes stay in place.</p>`:
      keep?`<label class="flex"><input type="checkbox" id="keep-goal" checked>Use the goal from ${esc(b.name)}</label><p class="hint goal-preview">${esc(b.goal)}</p>`:
        '<p class="hint">Your existing builds stay separate. You can add a goal from the new overview.</p>';
-   $('#character-actions').innerHTML=actionButton('save','Save only','check')+actionButton('review',match?'Update & review with Codex':'Import & review with Codex','spark','solid');
+   $('#character-actions').innerHTML=actionButton('save','Save only','check')+actionButton('review',match?'Refresh & update plan':'Import & update plan','spark','solid');
  }
  async function preview(input,updateId=''){
    if(input.text!==undefined&&(!input.text.trim()||new Blob([input.text]).size>4*1024*1024))throw new Error('Choose a Path of Building export up to 4 MiB.');
@@ -616,22 +742,25 @@ function confirmAction(title,text,label,fn){
  $('#confirm').onclick=async e=>{e.target.disabled=true;try{await fn();modal.close()}catch(err){e.target.disabled=false;notify(err.message)}};
 }
 async function ask(request,mode=web?'research':'codex',sids=selected,characterReview=false) {
- if(busy||(!request.trim()&&mode!=='research'))return;
- const ctrl=new AbortController(), researching=mode==='research';
+ if(busy||(!request.trim()&&!['research','news'].includes(mode)))return;
+ const ctrl=new AbortController(), researching=mode==='research'||mode==='news';
  const old=$('#request').value;
  busy=ctrl;waiting=request||'Find player builds';requestMode=mode;lastError='';lastMode=mode;lastPrompt=request;lastCharacterReview=characterReview;
  $('#request').value='';
  if(researching){
-   section='research';main();
+   if(overlay.matches)closePanes();
+   section=mode;main();
    if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
    else $('.tabs').scrollIntoView({block:'start'});
  }
  chat();
  let success=false;
  try{
-   if(researching)await act('research',{request,confirmCloud:true,sourceIds:sids,characterReview},ctrl.signal);
+   if(mode==='news')await act('news',{confirmCloud:true},ctrl.signal);
+   else if(researching)await act('research',{request,confirmCloud:true,sourceIds:sids,characterReview,keepDraft:keepDraft(),settings:exportSettings(active)},ctrl.signal);
    else await act('ask',{provider:mode,request,sourceIds:sids,characterReview,confirmCloud:mode==='codex',review:mode==='codex'&&review,confirmReview:mode==='codex'&&review},ctrl.signal);
    success=true;
+   if(characterReview&&build().research?.planUpdate)notify(build().research.planUpdate.message);
  }catch(e){
    if(ctrl.signal.aborted)notify('Request stopped.');
    else lastError=e.message||'The request failed. Try again.';
@@ -656,14 +785,38 @@ function download(json) {
 async function action(a,v) {
  if(a==='stop'){busy?.abort();return}
  if(a==='close'){modal.close();return}
- if(busy&&!['tab','download-filter','retry-filter'].includes(a))throw new Error('Finish or stop the current request first.');
+ if(busy&&!['tab','download-filter','retry-filter','toggle-agent','toggle-library','close-panes'].includes(a))throw new Error('Finish or stop the current request first.');
+ if(libraryOpen&&a!=='close-panes')closePanes();
  const b=build();
  async function update(op,data,msg,reset=false){
    await act(op,data);modal.close();render(reset);if(msg)notify(msg);
  }
  switch(a){
+  case 'toggle-agent':{
+    assistantOpen=!assistantOpen;libraryOpen=false;
+    if(!overlay.matches)preferAssistant=assistantOpen;
+    syncPanes();
+    if(assistantOpen)$('#request')?.focus({preventScroll:true});
+    else closePanes(true);
+    break;
+  }
+  case 'toggle-library':libraryOpen=true;assistantOpen=false;syncPanes();$('#side [data-act=close-panes]')?.focus();break;
+  case 'close-panes':closePanes(true);break;
+  case 'apply-picks':case 'undo-picks':{
+    if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
+    const result=await act(a==='apply-picks'?'applyTreePicks':'undoTreePicks',{settings:exportSettings(b.id)});
+    render();notify(result.planUpdate.message);break;
+  }
+  case 'explore-news':await ask('Explore recent PoE2 news for my build','news',[]);break;
+  case 'save-idea':await update('saveIdea',{index:Number(v),date:b.news.date},'Saved the idea and sources to Notes. Undo it in History.');break;
+  case 'discuss-idea':{
+    const idea=b.news.ideas[Number(v)];
+    assistantOpen=true;main();chat();
+    $('#request').value=('How would I test this on my build? '+idea.title+' — '+idea.change+' '+idea.sourceIds.map(i=>b.news.sources[i].link).join(' ')).slice(0,4000);
+    $('#request').focus();break;
+  }
   case 'codex-status':await showCodex();break;
-  case 'cli-review':modal.close();web=true;await reviewCharacter();break;
+  case 'cli-review':modal.close();await reviewCharacter();break;
   case 'planner':await exportPlanner();break;
   case 'import-plan':importPlanner();break;
   case 'characters':await openCharacters();break;
@@ -674,31 +827,28 @@ async function action(a,v) {
   case 'edit':editor(false,v);break;
   case 'tab':
     if(v==='filter'&&!canFilter(b))return;
-    section=v;main();chat();
+    if(overlay.matches)closePanes();
+    if(v===section)return;
+    $('#toast').hidden=true;
+    section=v;main(v==='filter');chat();
+    $('.tabs .current')?.focus({preventScroll:true});
     if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
     else $('.tabs')?.scrollIntoView({block:'start'});
     break;
   case 'research':await ask('','research');break;
   case 'proposeStarter':
-    await update('proposeStarter');
+    assistantOpen=true;await update('proposeStarter');
     if(matchMedia('(max-width:790px)').matches)$('#agent').scrollIntoView({block:'start'});
     $('#log').scrollTop=$('#log').scrollHeight;
     break;
   case 'retry':await ask(lastPrompt,'research',lastCharacterReview?[]:selected,lastCharacterReview);break;
   case 'retry-filter':await loadFilter();break;
-  case 'install-filter':{
-    if(!filterPreview?.canInstall||section!=='filter'||!canFilter(b))throw new Error('Wait for the preview to finish.');
-    const status=$('#install-status');
-    const result=await api('install-filter',{id:b.id,version:state.version,...filterSettings.get(b.id)});
-    status.textContent=(result.saved?'Saved ':'Already saved ')+result.filename+'. Refresh the in-game filter list and select it.';
-    status.hidden=false;break;
-  }
   case 'download-filter':
     if(!filterPreview||section!=='filter'||!canFilter(b))throw new Error('Wait for the preview to finish.');
     saveFile(filterPreview.filename,filterPreview.content,'text/plain');
     break;
   case 'duplicate':await update('duplicate',{},'Copy created.',true);break;
-  case 'options':dialog('Manage build',`<div class="choices">${btn('duplicate','Duplicate build','copy')}${btn('export','Export build','export')}${btn('archive','Move to archive','archive')}</div>`);break;
+  case 'options':dialog('Manage build',`<div class="choices">${btn('edit','Edit build','edit')+btn('duplicate','Duplicate build','copy')}${btn('export','Export build','export')}${btn('archive','Move to archive','archive')}</div>`);break;
   case 'archive':await update('archive',{},'Moved to archive.',true);break;
   case 'archive-list':dialog('Archived builds',`<div class="choices">${state.builds.filter(i=>i.archived).map(i=>btn('unarchive','Restore '+i.name,'hist','',i.id)).join('')||'<p class="hint">No archived builds.</p>'}</div>`);break;
   case 'unarchive':await update('archive',{id:v},'Build restored.',true);break;
@@ -712,9 +862,9 @@ async function action(a,v) {
   }
   case 'remove-source':confirmAction('Remove this source?','This removes the original text from the source list. Previous edits and conversation excerpts will remain.','Remove',()=>update('removeSource',{sourceId:v},'Source removed.'));break;
   case 'copy-text':await navigator.clipboard.writeText(b.sources.find(s=>s.id===v).text);notify('Copied original source.');break;
-  case 'use':selected=[v];main();chat();$('#request').focus();break;
+  case 'use':selected=[v];assistantOpen=true;main();chat();$('#request').focus();break;
   case 'compare':case 'copy':case 'tip':
-    selected=[v];await ask(({tip:'Save this trick',copy:'Copy',compare:'Compare'})[a],'commands',[v]);break;
+    assistantOpen=true;syncPanes();selected=[v];await ask(({tip:'Save this trick',copy:'Copy',compare:'Compare'})[a],'commands',[v]);break;
   case 'attach':if(!b.sources.length)return action('add-source');
     dialog('Attach sources',`<p class="hint">Select up to five sources to include in your next request.</p><div class="choices">${b.sources.map(s=>`<label class="flex"><input type="checkbox" data-source="${s.id}" ${selected.includes(s.id)?'checked':''}>${esc(s.title)}</label>`).join('')}</div><div class="actions">${btn('add-source','New source','plus','plain')}${btn('close','Done','check','solid')}</div>`);break;
   case 'detach':selected=[];main();chat();break;
@@ -728,10 +878,11 @@ async function action(a,v) {
   case 'import':$('#import').click();break;
   case 'help':dialog('How to use Buildsmith',`<h3>1. Start with your character</h3>
  <p>Import a character in Path of Building 2. Buildsmith checks PoB2’s last character response and linked XML saves every few seconds. For the first import of a saved build, choose My characters. If you edit the setup, use Refresh to compare it before syncing. Reviews use the imported setup and your goal. Duplicate a build to experiment separately.</p>
- <h3>2. Find player builds</h3><p>Choose Check Codex to test your local installation, then Review with Codex to check your imported character. Choose Find player builds and Codex will search for your character, patch and goal. No source is required. Open Research to see what fits now and what to defer. Follow each source link to check the original advice.</p>
+ <h3>2. Review &amp; update plan</h3><p>Codex checks current player builds, ranks upgrades and adds compatible adjacent passives to your saved plan. Review the changes or undo them in Research. Find player builds runs a separate advice-only search.</p>
  <h3>3. Compare and adapt</h3><p>Use Save tip to notes to review a player’s advice before adding it. Sources also accepts Path of Building 2 exports and labeled text. Select a source to compare or copy specific fields. History lets you undo a change.</p>
- <h3>4. Ask Codex</h3><p>Web search is on by default. Turn it off to focus on your own setup and selected sources. Both modes send your build, recent messages and selected source details to OpenAI using your Codex account. Keep private information out of these fields.</p>
- <h3>5. Compare your passive tree</h3><p>Open Passive tree to see additions, refunds and previous imports. Use Save suggestion to keep a plan or choose Export to PoE2 to create a .build file. Compare a .build previews another file’s passive allocations.</p>\n <h3>6. Make a PoE2 loot filter</h3><p>Open Loot filter and check the weapon focus and stage. Download the file and follow the instructions to load it in the game. Regenerate after changing your setup.</p>
+ <h3>4. Ask Codex</h3><p>Web in chat starts enabled. Turn it off to focus on your own setup and selected sources. Both modes send your build, recent messages and selected source details to OpenAI using your Codex account. Keep private information out of these fields.</p>
+ <h3>5. Save game files</h3><p>Save plan writes both the planner and loot filter. Save .build to PoE2 writes the selected allocation. Opening Loot filter or changing either selector writes that filter. Choose each saved version inside PoE2.</p>
+ <h3>6. Explore game news</h3><p>Run a separate Codex search for dated changes and new ways to play. Save an idea with its sources to Notes or ask a follow-up in chat.</p>
  <p class="hint">Buildsmith stores planning notes. It cannot control games, simulate damage or validate in-game requirements.</p>
  <p class="hint">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>`);break;
  }
@@ -750,7 +901,7 @@ document.addEventListener('change',async e=>{
  try{
   const t=e.target;
   if(t.id==='review'){review=t.checked;return}
-  if(t.id==='web'){web=t.checked;chat(false);if($('.snapshot .hint'))$('.snapshot .hint').textContent=reviewNotice();$('#web').focus();return}
+  if(t.id==='web'){web=t.checked;chat(false);$('#web').focus();return}
   if(t.dataset.setting){
     const options={focus:$('#filter-focus').value,stage:$('#filter-stage').value};
     filterSettings.set(active,options);
@@ -795,11 +946,12 @@ document.addEventListener('submit',async e=>{
  }catch(err){notify(err.message)}
 });
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!modal.open&&$('.drawer-open')){e.preventDefault();closePanes(true);return}
  if(e.target.id==='request'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#ask').requestSubmit()}
 });
 let syncing=false,syncLabel='Checking PoB2…';
 async function syncPoB(first=false){
- if(syncing||busy||modal.open||!state||section==='tree')return;
+ if(syncing||busy||modal.open||!state||section==='tree'||keepDraft())return;
  syncing=true;
  try{
    const version=state.version;

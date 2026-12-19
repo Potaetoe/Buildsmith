@@ -14,7 +14,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Buildsmith")]
 [assembly: AssemblyProduct("Buildsmith for Path of Exile 2")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 internal static class Launcher
 {
@@ -110,10 +110,12 @@ internal sealed class Companion : Form
         BackColor = Color.FromArgb(17, 21, 28);
         ForeColor = Color.FromArgb(234, 180, 119);
         AutoScaleMode = AutoScaleMode.Dpi;
-        StartPosition = FormStartPosition.CenterScreen;
-        var screen = Screen.PrimaryScreen.WorkingArea;
-        Size = new Size(Math.Min(screen.Width, 1510), Math.Min(screen.Height, 960));
-        MinimumSize = new Size(Math.Min(screen.Width, 860), Math.Min(screen.Height, 590));
+        // Use the monitor the player launched from and leave room for the taskbar.
+        StartPosition = FormStartPosition.Manual;
+        var screen = Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+        MinimumSize = new Size(Math.Min(screen.Width, 360), Math.Min(screen.Height, 320));
+        Size = new Size(screen.Width * 9 / 10, screen.Height * 9 / 10);
+        Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
         if (Launcher.Smoke) { ShowInTaskbar = false; Opacity = 0; }
         var label = new Label { Text = "Opening Buildsmith...", Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 14f) };
@@ -152,7 +154,11 @@ internal sealed class Companion : Form
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
-            if (Launcher.Smoke) info.EnvironmentVariables["BUILDSMITH_DATA"] = Path.Combine(Launcher.Profile, "test-data");
+            info.EnvironmentVariables["BUILDSMITH_DOCUMENTS"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (Launcher.Smoke) {
+                info.EnvironmentVariables["BUILDSMITH_DATA"] = Path.Combine(Launcher.Profile, "test-data");
+                info.EnvironmentVariables["BUILDSMITH_SMOKE"] = "1";
+            }
             service = new Process { StartInfo = info };
             var ready = new TaskCompletionSource<Uri>();
             service.OutputDataReceived += (s, args) => {
@@ -243,7 +249,7 @@ internal sealed class Companion : Form
                             "document.querySelector('[data-pt=export]:enabled')?.click()"
                         };
                         string[] checks = {
-                            "!!document.querySelector('#tree-panel canvas') && !!document.querySelector('[data-pt=export]:enabled')",
+                            "document.querySelector('#tree-panel canvas')?.getBoundingClientRect().width > 200 && !!document.querySelector('[data-pt=export]:enabled')",
                             "!!document.querySelector('dialog[open] .planner-result pre')"
                         };
                         for (int step = 0; step < checks.Length; step++) {

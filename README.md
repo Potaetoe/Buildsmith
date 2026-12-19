@@ -1,17 +1,21 @@
-# Buildsmith 0.4 for Windows · Path of Exile 2
+# Buildsmith 0.5.0 for Windows
 
-Buildsmith runs in its own Windows desktop window. It reads your Path of Building 2 imports and saves, keeps a separate editable plan, researches other players with Codex and generates a loot filter from that plan. Your PoB2 installation, account settings and game files stay unchanged during sync.
+Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from Path of Building 2, describe the build you want and use Codex to turn player research into a playable plan. Investigate changes to the game, compare alternatives and decide what to try next.
 
 ## Start here
 
 1. Extract the complete ZIP. Open **Buildsmith.exe**. Keep the files together. This personal build is unsigned. Windows x64, Node.js 22 or later and Microsoft WebView2 are required. See [desktop setup](desktop/README.md) if the launcher reports a missing component.
 2. If a recent PoB2 character response is available, the character appears automatically. Verify the source date. Otherwise choose **My characters → Open PoB2**. In PoB2 open **Import/Export Build**, authorize with Path of Exile if prompted, choose your league and character and import **Passive Tree and Jewels** and **Items and Skills**.
-3. Return to Buildsmith. Choose **Rescan** if the dialog is open. Select the character or save to inspect the imported fields. **Save only** keeps everything local. **Review with Codex** asks for prioritized upgrades, current player examples and one practical test. Separate imports appear in the sidebar.
-4. Open **Loot filter** to regenerate a filter after a gear, level or skill change. The included level 35 campaign filter is an optional starting point for bleed into Eviscerate.
+3. Return to Buildsmith. Choose **Rescan** and select your character. **Save only** keeps the import local. **Import & update plan** or **Refresh & update plan** saves the import and starts a live review.
+4. With an existing character, use **Review & update plan**. Check the changes under **Research**, inspect the nodes in **Passive tree** and select the generated planner and filter inside PoE2.
 
 ## Review this character
 
-Choose **Check Codex** in the left sidebar to check the native CLI, its account status, structured output support and any host restrictions. Those checks use no model calls. **Run live review** starts one Codex request using the imported character and web search. **Review with Codex** on the character does the same when Web search is enabled. Look under **Research** for the result, source links and search count. A dated campaign guide is distinguished from a completed live CLI review. A failed search leaves the previous report intact.
+**Check Codex** in the library checks the CLI installation, account status and capabilities without a model call. **Review & update plan** starts one live Codex request. It asks for current player examples, ranked upgrades, a practical test and up to three adjacent passive choices. The report shows the sources and search count. A failed search preserves the previous report.
+
+Buildsmith checks the suggested IDs against the installed PoB2 tree. Compatible additions are merged into your saved plan without refunding points or changing your imported character. The summary explains what was added, skipped or left unchanged. Unsaved tree edits and conflicting plans are protected. **Apply to plan** can reuse eligible suggestions from a previous live review without a new search. **Undo Codex changes** restores the previous allocation while that review still matches the plan. Earlier exports remain on disk.
+
+Choose **Find player builds** for advice without changing your passive plan. A dated campaign guide is distinguished from a live CLI result.
 
 The signed-in Windows account needs access to its normal Codex state directory and network. If a restricted launch reports access denied, open the extracted desktop application directly in your signed-in session. Do not copy access tokens or account files. If the CLI is missing, use the setup link below.
 
@@ -21,14 +25,22 @@ Open **Passive tree** on an imported PoE2 character. Buildsmith reads the graph,
 
 Use **Compare** to switch between your current character, a saved plan, suggestions and available earlier imports. In your plan, click an adjacent node to add it and right-click to refund. The app checks connectivity and exclusive choices. It does not spend points, automatically find paths, calculate DPS or verify every in-game requirement. Verify weapon sets, available points, jewel exceptions and variant selections in PoB2. A change involving a selectable attribute is a written recommendation until you choose it in game.
 
-**Save suggestion** or **Save plan** keeps a target in Buildsmith. As you reimport, points you have taken disappear from the outstanding additions. Newly allocated points are retained when possible. Conflicts are flagged for comparison. Sync pauses while the tree is open to keep the displayed snapshot stable. Switch back to Overview to refresh. The full desktop library retains tree plans and their history. Individual JSON plan backups cover editable fields and sources only.
+**Save plan** keeps your target in Buildsmith and updates both game files. Select **Apply to plan** to accept an earlier Codex review or **Save suggestion** to use an included campaign suggestion. As you reimport, points you have taken disappear from the outstanding additions. Newly allocated points are retained when possible. Conflicts are flagged for comparison. Sync pauses while the tree is open to keep the displayed snapshot stable. Switch back to Overview to refresh. The full desktop library retains tree plans and their history. Individual JSON plan backups cover editable fields and sources only.
 
-## PoE2 Build Planner
+## Automatic game files
 
-1. Open **Passive tree**, select the desired comparison, then choose **Export to PoE2**. On the Overview screen **Export .build** uses the saved target, or current passives when none is saved.
-2. Check the passive count, skill links, equipment hints and warnings. For the Eviscerate goal, leave the level 41 milestone enabled if you want it in your plan. Granted skills and unsupported mappings are reported. The planner cannot represent a third weapon set.
-3. Use **Save to PoE2** if your Windows BuildPlanner folder is detected. Otherwise choose **Download .build** and save the file in `Documents\My Games\Path of Exile 2\BuildPlanner`. Select it in the game's planner. Each distinct plan gets a new filename. The game applies guidance only.
-4. **Compare a .build** loads another planner file at your selected target level. This comparison uses mapped passive allocations. Your character's skills, equipment and weapon-set assignments stay separate. Review differences before saving. Incomplete imports are rejected.
+A successful character review with a compatible tree, applying or undoing a review, and saving a tree plan all generate both files. If the passives are already planned, a new review can still update your gear and skill information. A background sync never generates files. Buildsmith uses the Windows Documents location and checks local OneDrive locations as a fallback.
+
+| File | Destination under Documents | How to use it |
+| --- | --- | --- |
+| `.build` | `My Games\Path of Exile 2\BuildPlanner` | Select the named build inside the PoE2 planner. |
+| `.filter` | `My Games\Path of Exile 2` | Refresh and select it in **Options > Game > Item Filter**. |
+
+Buildsmith creates the planner subfolder inside an existing game folder as needed. It reuses identical files and preserves older or edited files. Expand the save result for paths, names and warnings. If the folder is unavailable, launch PoE2 once and reopen Buildsmith. You can retry or download the files separately. No game settings are changed.
+
+**Save .build to PoE2** on Overview uses the saved target, or the character if there is no target. On **Passive tree** it writes the selected comparison. Review the passive count, skill links, equipment hints and warnings. For an Eviscerate goal, the level 41 milestone is enabled by default. Changing it creates a separate version. The milestone and loot filter choices apply to the current session. Granted skills and unsupported mappings are reported. The planner cannot represent a third weapon set.
+
+**Compare .build** loads the passives from another planner file at your selected target level. Your character's skills, equipment and weapon sets stay separate. Review differences before saving. Incomplete imports are rejected.
 
 The export uses [GGG’s experimental version 1 format](https://www.pathofexile.com/developer/docs/game). A successful round trip checks structure and ID mapping. The game client makes the final compatibility check.
 
@@ -46,7 +58,13 @@ Outside the tree view, Buildsmith checks PoB2 locally at startup, on focus and a
 
 The app uses PoB2’s existing GGG import. Only authorize inside PoB2. Buildsmith never needs your session cookie, password, PoB2 settings, OAuth token or its own GGG client. The sync process reads the last character response, matching installed tree data and selected builds locally. It can check one XML save within 90 seconds of that response. The class, level, at least four rare item names and 90% of passive IDs must match before it includes the configured PoB2 totals. It stores the character label, source time, equipment, skills, passives and plan on your PC. Keep your library and exports private.
 
-The dedicated **Review with Codex** action sends the imported setup, game, patch, configuration totals when available, warnings and current goal. With web search enabled the review can also use eligible adjacent nodes. It excludes the character name, source path, account IDs, raw export, personal notes, prior messages and unrelated plans. Review answers are advisory. Use normal chat for proposed edits to your plan. Sync never starts a paid request.
+**Review & update plan** sends the imported setup, game, patch, configuration totals when available, warnings, current goal and eligible adjacent nodes. It excludes the character name, source path, account IDs, raw export, personal notes, prior messages and unrelated plans. Sync never starts a paid request.
+
+## Explore game news
+
+Choose **Game news** and **Explore game news** to start a separate live search. Codex checks dated PoE2 announcements, patch notes and hotfixes, then looks for related player tests. The request uses your setup, goal and available planned changes. The report distinguishes live changes, upcoming changes and player theories. Check the linked pages before relying on a claim.
+
+When there is evidence, the report proposes an upgrade or a new way to replay the build, with a tradeoff and a test. **Save idea to notes** keeps the experiment with its sources. **Ask about this idea** prepares a follow-up for you to send. The news report stays separate from player research and leaves the passive plan and files alone.
 
 ## Find player builds
 
@@ -62,7 +80,7 @@ For a targeted question, leave **Web search** on and type a goal in chat. For ex
 
 ## Make a PoE2 loot filter
 
-Choose **Loot filter**. Automatic weapon selection reads your current skills first, followed by gear, rotation and goals. The campaign preset uses your recorded level to prioritize nearby two-handed sword bases. Endgame starts at level 65 by default. Change either selector if your character is progressing differently.
+Opening **Loot filter** saves a filter automatically. Changing either selector generates and saves the new selection. Automatic weapon selection reads your current skills first, followed by gear, rotation and goals. The campaign preset uses your recorded level to prioritize nearby two-handed sword bases. Endgame starts at level 65 by default. Change either selector if your character is progressing differently.
 
 - A **red triangle** marks current or upcoming two-handed sword bases and rare two-handed swords.
 - A **pink star** flags unique Sanctuary Swords for a possible Greentusk and level 11 or higher uncut skill gems for Eviscerate.
@@ -71,21 +89,27 @@ Choose **Loot filter**. Automatic weapon selection reads your current skills fir
 
 The filter keeps all drops visible. It cannot evaluate unidentified modifiers or guarantee an upgrade. Rebuild it after changing your gear, skills or level. This generator is for Path of Exile 2 only.
 
-When the standard Windows game folder is detected, choose **Save to PoE2**. Buildsmith creates a new filter file and refuses to overwrite another file. If you prefer, use **Download .filter** and put the file directly in the folder opened by the in-game folder button. In PoE2, open **Options → Game → Item Filter**, refresh and select the filter. If the game reports a parsing error, retain your previous filter and note the reported line.
+Use **Download .filter** for a manual copy. If PoE2 reports a parsing error, retain your previous filter and note the reported line.
 
 ## Codex setup and privacy
 
 Use a current signed-in Codex CLI. If needed, follow [OpenAI’s CLI setup instructions](https://developers.openai.com/codex/cli/) and run `codex login` in PowerShell. Check `codex login status` under the same Windows account. Fresh searches use your Codex allowance. The CLI receives the build fields, your request, recent conversation and optional selected source excerpts. Search terms may be sent to search providers. Keep personal or confidential information out of these fields.
 
-**Web search** starts enabled. Turning it off still uses Codex, with saved context only. The optional **Draft & review** mode then makes two calls to the same model. That review is a second pass, not a game simulation. Manually copying labeled source fields, saving tips, reviewing existing reports and generating filters work without a model.
+The **Web search** switch in Chat settings controls chat only. Turning it off uses Codex with saved context. Dedicated reviews, player searches and news always use live web search. The optional **Draft & review** mode then makes two calls to the same model. That review is a second pass, not a game simulation. Manually copying labeled source fields, saving tips, reviewing existing reports and generating filters work without a model.
 
 The web runner requires a completed search event from Codex. When the CLI supplies returned URLs, source links are matched to them. If the CLI omits the URL list, the report flags that limitation. Open links to check the supporting facts. A failed or cancelled search preserves the last successful report. If Windows blocks the CLI, open Buildsmith.exe under your usual signed-in account and check that the CLI can start there.
+
+## Interface conventions
+
+All seven sections use one navigation order, shared headings, action styles, keyboard focus, spacing and status colors. Define theme values once in `public/style.css` and reuse them in the tree canvas. Keep the same name for an action in every view. Cover additions in `test/design.test.mjs`.
+
+Lay out panels by available space. Library and Codex become drawers as the window narrows. Controls wrap, short windows scroll and the tree resizes with its panel and display scale. Test narrow, wide, tall and short windows at multiple scale factors. See [Fluent design tokens](https://fluent2.microsoft.design/design-tokens), [Windows responsive design](https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design) and [consistent navigation](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation).
 
 ## Data and backups
 
 Buildsmith stores your library in `%LOCALAPPDATA%\Buildsmith\PoE2\builds.json` and keeps the previous write in `builds.json.bak`. Copy the folder while the application is closed to keep all history and chat. To move an older PoE2 plan, use **Export → Buildsmith backup** in the old version and **Import backup** here. A single-build backup contains the plan and source text. A full folder backup preserves the sync link and chat history.
 
-The library limit is 32 MiB with up to 80 sources, 60 revisions and 30 chat exchanges per build. Character XML and decompressed PoB2 exports are capped at 4 MiB. Run `node --test` in the extracted folder for the regression suite. The tests use simulated CLI responses. With a matching character available, `Buildsmith.exe --smoke-tree` checks the native tree and planner preview in an isolated temporary library, with no model request or game write. The desktop build steps are in [desktop/README.md](desktop/README.md).
+The library limit is 32 MiB with up to 80 sources, 60 revisions and 30 chat exchanges per build. Character XML and decompressed PoB2 exports are capped at 4 MiB. Run `node --test` in the extracted folder for the regression suite. The tests use simulated CLI responses. Run `node test-support/desktop-check.mjs` on Windows to check the native app, tree and planner preview with a synthetic level 35 character in temporary storage. These checks make no model request or game write. The desktop build steps are in [desktop/README.md](desktop/README.md).
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 

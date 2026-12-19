@@ -4,6 +4,7 @@
 // Keep a draft in this window only. A new source or saved revision must never
 // be silently mixed with the allocations seen when editing started.
 const drafts = new Map();
+window.hasTreeDraft=id=>drafts.has(id);
 const codes = {
   plus:'M5 12h14 M12 5v14', minus:'M5 12h14',
   wide:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
@@ -31,7 +32,10 @@ const same=(a,b)=>a.size===b.size&&[...a].every(id=>b.has(id));
 const minus=(a,b)=>[...a].filter(id=>!b.has(id));
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const shorten=s=>String(s||'').replace(/<\/?[a-z]+>/gi,'').replace(/\[(?:[^\[\]|]+\|)?([^\[\]|]+)\]/g,'$1').replace(/[{}]/g,'');
-const colours={unallocated:'#47565f',neutral:'#81919b',base:'#efc17c',added:'#69e7c5',removed:'#ff9196',search:'#b09dff',focus:'#fff7d8'};
+const theme=getComputedStyle(document.documentElement);
+const color=token=>theme.getPropertyValue('--'+token).trim();
+const colours={unallocated:color('tree-idle'),neutral:color('tree-path'),base:color('gold'),added:color('mint'),
+  removed:color('danger'),search:color('lilac'),focus:color('focus'),node:color('tree-node')};
 const labels={normal:'Passive',keystone:'Keystone',notable:'Notable',jewel:'Jewel socket',start:'Class start',ascendancyStart:'Ascendancy start',mastery:'Mastery'};
 const intrinsic=n=>n.type==='start'||n.type==='ascendancyStart';
 const plural=(n,s)=>n+' '+s+(n===1?'':'s');
@@ -96,6 +100,7 @@ function mount(root,graph,options){
   const current=selectable([...source]);
   const saved=selectable(options.plannedIds??[...current]);
   const external=options.external===true&&Array.isArray(proposal?.ids);
+  const fromReview=!external&&proposal?.fromReview===true;
   const suggestion=external||proposal?.ids?.length?selectable(proposal.ids):null;
   const proposed=!!suggestion&&(external||!same(suggestion,current));
   const version=String(graph.version||'').replace('_','.');
@@ -121,14 +126,16 @@ function mount(root,graph,options){
   const notesFor=id=>proposal?.notes?.[id]||build.treePlan?.notes?.[id]||'';
   const infoFor=id=>typeof notesFor(id)==='string'?notesFor(id):'';
   root.innerHTML=`
-    <header class="pt-head">
+    <header class="section-head"><div class="bar wrap">
       <div class="pt-title"><h2>Passive tree</h2><span class="pt-version"></span><span data-dirty hidden>Unsaved changes</span></div>
       <div class="pt-actions">
+        <button type="button" data-act="import-plan">Compare .build</button>
         ${control('reset','Discard unsaved changes','reset','Discard')}
+        ${control('export','Save .build to PoE2','download','Save .build to PoE2')}
         <button type="button" data-pt="save" class="solid">Save plan</button>
-        ${control('export','Export to PoE2','download','Export to PoE2')}
       </div>
-    </header>
+    </div><p class="hint">Save plan updates both PoE2 files. Save .build to PoE2 exports only the selected allocation.</p></header>
+    <div id="tree-receipt"></div>
     <div class="pt-tools">
       <div class="pt-mode"><label for="pt-comparison">Compare</label><select id="pt-comparison" aria-label="Compare passive trees"></select></div>
       <div class="pt-search">${svg('search')}
@@ -220,7 +227,7 @@ function mount(root,graph,options){
     host.append(el('span','pt-mini '+classFor(state),label));
     for(const line of nodeStats(n))host.append(el('p','',line));
     const hint=infoFor(n.id);
-    if(hint&&proposed&&suggestion.has(n.id))host.append(el('p','pt-add',hint));
+    if(hint&&target.has(n.id))host.append(el('p','pt-add',hint));
     else if(n.attribute&&!current.has(n.id))host.append(el('p','pt-muted','Choose the attribute in PoB2 or in game.'));
     if(!intrinsic(n)){
       const refund=target.has(n.id);
@@ -240,8 +247,8 @@ function mount(root,graph,options){
     if(n)nodeFacts(details,n);
     else{
       const heading=mode==='proposal'?(external?'Imported plan':(proposal.label||'Codex suggestion').split(' · ')[0]):mode==='plan'?'Your next upgrade':'Since the earlier snapshot';
-      const note=mode==='proposal'?'Select a change to locate it. Save to replace your planned allocation.':
-        mode==='plan'?'Select a node or search for a passive. Edits stay in Buildsmith until you export the plan.':'Choose a change below to inspect it. This view is read-only.';
+      const note=mode==='proposal'?(fromReview?'Apply these Codex picks to your plan and save both PoE2 files. You can undo this change.':'Select a change to locate it. Save to replace your plan and update both PoE2 files.'):
+        mode==='plan'?'Select a node to inspect it. Save plan updates the PoE2 files.':'Choose a change below to inspect it. This view is read-only.';
       details.append(el('strong','',heading),el('p','',note));
     }
     details.scrollTop=0;
@@ -251,7 +258,7 @@ function mount(root,graph,options){
     const row=el('button'),body=el('span');
     row.type='button';row.dataset.node=n.id;
     const mark=el('span','pt-mark '+classFor(state),({base:'◆',added:'+',removed:'−',unallocated:'○'})[state]);
-    if(state==='unallocated')mark.style.color='#97a8b1';
+    if(state==='unallocated')mark.classList.add('muted');
     const text=infoFor(n.id)||nodeStats(n)[0]||labels[n.type]||'Passive';
     body.append(el('b','',nodeName(n)),el('small','','#'+n.id+' · '+text));
     row.append(mark,body);
@@ -303,8 +310,8 @@ function mount(root,graph,options){
     if([...target].some(id=>by.get(id).attribute&&!current.has(id)))warnings.add('Verify the selected attribute on each new attribute node in the game planner.');
     warnBox.hidden=!warnings.size; 
     $('.pt-warnings div').replaceChildren(...[...warnings].map(t=>el('p','',t)));
-    $('summary').textContent=plural(warnings.size,'tree check')+' · '+(missing.length?plural(missing.length,'unmapped ID'):'Verify your allocation');
-    button('save').textContent=mode==='proposal'?(external?'Save imported plan':'Save suggestion'):'Save plan';
+    warnBox.querySelector('summary').textContent=plural(warnings.size,'tree check')+' · '+(missing.length?plural(missing.length,'unmapped ID'):'Verify your allocation');
+    button('save').textContent=mode==='proposal'?(external?'Save imported plan':fromReview?'Apply to plan':'Save suggestion'):'Save plan';
     button('save').disabled=busy||prior||pending||!save||invalid||unmapped.length>0||same(target,saved);
     button('reset').hidden=!dirty||mode!=='plan';
     button('reset').disabled=busy;
@@ -349,11 +356,13 @@ function mount(root,graph,options){
       if(exporting){
         await options.exportPlan(ids);
       }else{
-        await options.save(ids);
+        const files=await options.save(ids,mode==='proposal'&&fromReview);
         drafts.delete(key);
+        options.afterSave?.();
         saved.clear();for(const id of ids)saved.add(id);
         draft=new Set(saved);mode='plan';
-        message('Plan saved. Your imported character is unchanged.',true);
+        const failed=Object.values(files||{}).some(f=>f.error);
+        message(failed?'Plan saved. Check the file placement warning.':'Plan saved. Both PoE2 files are ready.',!failed);
       }
     }catch(error){
       message(error.message||'The plan could not be saved.');
@@ -411,11 +420,14 @@ function mount(root,graph,options){
     const nextW=stage.clientWidth,nextH=stage.clientHeight;
     if(!nextW||!nextH)return;
     const initial=!width;
+    const oldExtent=Math.min(width,height);
     width=nextW;height=nextH;
-    pixel=Math.min(devicePixelRatio||1,2.5);
+    // Keep the same world center across resizes and limit the backing bitmap on very large displays.
+    pixel=Math.min(devicePixelRatio||1,Math.sqrt(16000000/(width*height)),8192/Math.max(width,height));
     canvas.width=Math.round(width*pixel);canvas.height=Math.round(height*pixel);
     zoomMin=Math.max(.001,Math.min(width,height)/68000);
     if(initial)fitCharacter();
+    else if(oldExtent>0)scale=clamp(scale*Math.min(width,height)/oldExtent,zoomMin,zoomMax);
     draw();
   }
   function zoom(factor,cx=width/2,cy=height/2){
@@ -495,9 +507,9 @@ function mount(root,graph,options){
       const r=Math.max(picked?2.4:1.3,size*.79);
       if(!near(n,r+65))continue;
       if(n===hover||n===selected||state==='removed'||state==='added'||searchSet.has(n.id))visible.push([n,X,Y,r,state]);
-      const bright=state!=='unallocated',colour=bright?colours[state]:n.eligible?'#7d898c':'#434e56';
+      const bright=state!=='unallocated',colour=bright?colours[state]:n.eligible?colours.neutral:colours.unallocated;
       const framed=n.frame?.[picked?'active':'inactive'];
-      circle(X,Y,r);ctx.fillStyle=r<4?colour:'#0c1014';ctx.fill();
+      circle(X,Y,r);ctx.fillStyle=r<4?colour:colours.node;ctx.fill();
       if(r>=3){
         ctx.globalAlpha=bright||n===hover||n===selected||searchSet.has(n.id)?1:n.eligible?.72:.33;
         const iconSize=(n.iconSize||nodeSize(n)*.68)*2*scale;
@@ -520,7 +532,7 @@ function mount(root,graph,options){
           circle(px,py,6);ctx.fillStyle=colours[state];ctx.fill();
           ctx.beginPath();ctx.moveTo(px-2.7,py);ctx.lineTo(px+2.7,py);
           if(state==='added'){ctx.moveTo(px,py-2.7);ctx.lineTo(px,py+2.7)}
-          ctx.lineWidth=1.6;ctx.strokeStyle='#102023';ctx.stroke();
+          ctx.lineWidth=1.6;ctx.strokeStyle=colours.node;ctx.stroke();
         }
       }
       if(searchSet.has(n.id))ring(X,Y,Math.max(5,r+5),colours.search,2);
@@ -696,6 +708,12 @@ function mount(root,graph,options){
   });
 
   const observer=new ResizeObserver(resize);observer.observe(stage);
+  // A monitor change may alter device pixels with unchanged CSS dimensions.
+  function watchScale(){
+    const media=matchMedia('(resolution: '+window.devicePixelRatio+'dppx)');
+    listen(media,'change',()=>{resize();watchScale()},{once:true});
+  }
+  watchScale();
   const lifecycle=new MutationObserver(()=>{
     if(root.isConnected)return;
     disposed=true;controller.abort();clearTimeout(alertTimer);
