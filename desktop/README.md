@@ -92,6 +92,10 @@ Each guided action uses one CLI session. Validate candidate sources before dispa
 
 The server prepares a local baseline for character checks. `lib/recommendations.mjs` projects numeric stats and saved group names into the guided request and validates the proposed simulation. Only the internal caller can supply a verified passive target or typed support or modifier. The public comparison route accepts the manual controls only. Model output cannot select a file or supply Lua code. The result is saved with the report after the local checks finish.
 
+## Trial isolation
+
+`trial-batch.mjs` groups independent proposals for a single verification turn. The server validates each plan and passes at most eight changes to the local helper. The Lua adapter loads the engine once per batch and rebuilds the original XML before each change. Check equivalence against standalone trials in forward and reverse order when upgrading PoB2. An unsupported trial stays unranked. On engine failure the runner can retry locally in sequence. Cancellation must reject all pending work.
+
 ## Local PoB2 calculations
 
 Build.ps1 also builds the x64 Calculator.exe helper and embeds Calculator.lua. Development runs use desktop/dist. The MSI installs the helper under runtime. The helper uses the player's local PoB2 LuaJIT and modules, which are not redistributed. Use a trusted Windows PoB2 installation. The local adapter implements headless callbacks based on the [PoB2 headless interface](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/dev/src/HeadlessWrapper.lua). Tested with PoB2 0.26.0. Changes to PoB2 internals can require an adapter update.

@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// One short-lived process per comparison. Only the embedded adapter is executable.
+// One short-lived process per calculation or batch. Only the embedded adapter is executable.
 internal static class Calculator {
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern IntPtr LoadLibrary(string path);
     [DllImport("lua51.dll")] static extern IntPtr luaL_newstate();

@@ -32,7 +32,7 @@ export function localChecks(b,focus='all'){
   const low=totals?.match(/\b(?:Cold|Fire|Lightning|Chaos) Resist -\d+(?:\.\d+)?%/g);
   if(low)add('gear','Saved PoB2 totals · '+low.join(', ')+'. Check your in-game values before changing gear.');
   const ready=b.futureTechniques?.find(t=>t.missing?.length===0);
-  if(ready)add('tips',ready.title+' is ready for a fresh check in Discoveries.');
+  if(ready)add('tips',ready.title+' is ready for a fresh check in Results.');
   for(const tip of savedTips(b))checks.push({area:'tips',message:'Saved idea · '+tip.change,ref:tip.ref});
   if(refresh){
     const changes=refresh.changed.map(k=>fields[k]||k);

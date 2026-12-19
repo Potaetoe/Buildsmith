@@ -30,9 +30,17 @@ Save your character in PoB2 with **Ctrl+S**. Open **Compare build**, choose a sk
 
 This feature uses no AI, account, network or game input. If a recent game import has no matching local XML, choose **My characters** and import the saved PoB2 file directly. Buildsmith checks for a matching save before each comparison. Repeating the last calculation can reuse an in-memory result.
 
+## Choose your next step
+
+**Overview** starts a check. **Results** reopens each saved answer for free. **Passive tree** shows your plan. **Compare** tests a change. **More** holds Compare gear, Loot filter, Sources and History. A historical report is read-only. A matched link proves the page appeared in the search record. Verify the claim on that page.
+
+- In a current result, open **Compare rotations**. Confirm the inferred steps, select a measured gem change and edit either sequence. Each listed use counts once. Unknown costs produce partial totals. Add repeated uses explicitly. **Track charges or Rage** uses your own observed gains and spending to show the minimum starting amount and net change. The calculation excludes time, expiry, caps, recovery and triggered damage. These temporary edits stay on the current screen.
+- For a gear target choose **Test a replacement** and paste the full English item. The comparison checks that the slot, skill and baseline match. Check lost stats even when the new item reaches the target.
+- **Saved for later** checks minimum Strength, Dexterity, Intelligence and free Spirit when specified. The last saved PoB2 totals can differ from the game. A missing total keeps the reminder pending.
+
 ## Guided checks and saved evidence
 
-Choose a question on Overview. **Saved results** opens the last report without using Codex. Discoveries shows the answer first. Expand **Run another check** to start a new request.
+Choose a question on Overview. **Saved results** opens the last report without using Codex. Results shows the answer first. Expand **Run another check** to start a new request.
 
 | Check | Target web actions | Stop threshold |
 | --- | ---: | ---: |
@@ -62,13 +70,13 @@ An extra modifier assumes the rest of the equipment stays the same. Use **Compar
 - **What am I missing?** looks for something other players do differently. Compare the proposed interaction, PoE2 rule, prerequisites, tradeoff and repeatable test with your setup. Verify requirements in PoB2 and the game. Future options cannot add passive points through this check.
 - **Compare with my build** shows what would change, the requirements and how to test the idea.
 
-Each check starts a live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Discoveries** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
+Each check starts a live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Results** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
 
 Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. When a technique repeats your routine, setup or prior discoveries, the search looks for alternatives. Buildsmith skips duplicates within the same request. A technique check can find no new interaction.
 
 ### Saved for later
 
-When a player guide demonstrates a technique suited to your goal but you lack a required skill, item or level, **What am I missing?** can save it automatically. Open **Discoveries → Saved for later** to see the missing requirements, original sources and **Stop tracking**. This list survives other searches and restarts. For an immediate suggestion that requires a new gem or item, choose **Save for later** to track that addition in your setup. Removing a reminder keeps the research history.
+When a player guide demonstrates a technique suited to your goal but you lack a required skill, item or level, **What am I missing?** can save it automatically. Open **Results → Saved for later** to see the missing requirements, original sources and **Stop tracking**. This list survives other searches and restarts. For an immediate suggestion that requires a new gem or item, choose **Save for later** to track that addition in your setup. Removing a reminder keeps the research history.
 
 Buildsmith checks the imported level, equipped gems and named gear locally on refresh. For manual builds it checks your edited fields. **Ready to recheck** means those milestones match. The next **What am I missing?** search asks Codex to verify the interaction, patch, attributes, resources and other constraints using fresh evidence. An eligible technique can then move to the current recommendation. No background Codex calls or automatic plan edits occur. The model receives up to twelve tracked summaries per check with eligible entries first.
 
@@ -135,7 +143,7 @@ The app uses PoB2’s existing GGG import. Only authorize inside PoB2. Buildsmit
 
 ## Explore game news
 
-Choose **Discoveries → More searches → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
+Choose **Results → More searches → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
 
 Start with the ideas. Compare the requirements, tradeoffs and test against your character. Expand supporting sources to distinguish releases and announcements from player demonstrations, discoveries and theories. AI experiments are proposals. A matching URL confirms that a link appeared in the search record. Check the page itself for the claim and staff attribution.
 
@@ -151,9 +159,9 @@ Community reports can identify useful techniques and possible patch effects. The
 
 ## Find player builds
 
-Select a character and open **Discoveries → More searches → Find player builds**. No guide link, export, search query or player name is required. Buildsmith uses the signed-in Codex CLI with live web search. It asks for recent player setups, leveling advice, useful interactions, patch conflicts and requirements. It keeps different games and versions separate. Each run is started by you. There is no background polling.
+Select a character and open **Results → More searches → Find player builds**. No guide link, export, search query or player name is required. Buildsmith uses the signed-in Codex CLI with live web search. It asks for recent player setups, leveling advice, useful interactions, patch conflicts and requirements. It keeps different games and versions separate. Each run is started by you. There is no background polling.
 
-**Discoveries** groups findings by what to try now, what to save for later and mechanics to check. Open a source link to check the original. **Save tip to notes** proposes an attributed note. A new search updates matching links and retains other saved sources. A warning appears when the active character has changed since the last report.
+**Results** groups findings by what to try now, what to save for later and mechanics to check. Open a source link to check the original. **Save tip to notes** proposes an attributed note. A new search updates matching links and retains other saved sources. A warning appears when the active character has changed since the last report.
 
 **Review starter changes** shows the included suggestion without a new model call. Select the fields you want and choose **Apply selected**. **History** can restore a previous version. **Duplicate build** gives you a separate copy to experiment with.
 

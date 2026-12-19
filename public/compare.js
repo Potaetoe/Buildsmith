@@ -49,9 +49,26 @@ function controls({source,skills,slots,plan},groups){
  <section class="ref" id="compare-result" aria-live="polite"></section></div>`;
 }
 
+export function targetResult(test,result,changes){
+ if(!test?.target)return '';
+ if(changes.gear?.slot!==test.target.slot||changes.skill||changes.plan||result.skill!==test.skill)
+   return '<p class="hint">Test only the target slot with the original skill to compare this recommendation.</p>';
+ const labels={Lightning:'Lightning resist (%)',Cold:'Cold resist (%)',Fire:'Fire resist (%)',Chaos:'Chaos resist (%)',Life:'Life',Strength:'Strength',Dexterity:'Dexterity',Intelligence:'Intelligence'};
+ const stat=Object.entries(labels).find(([name])=>test.target.line.includes(name))?.[1];
+ if(!stat||!Number.isFinite(result.after[stat])||!(test.after[stat]>test.before[stat])||
+   Object.keys(test.before).some(k=>test.before[k]!==result.before[k]))
+   return '<p class="stale">The baseline or target could not be matched. Refresh the review first.</p>';
+ const losses=Object.keys(result.before).filter(k=>k==='Mana cost'?result.after[k]>result.before[k]:result.after[k]<result.before[k]);
+ const met=result.after[stat]>=test.after[stat];
+ const title=!met?'Below target':losses.length||result.warnings.length?'Target reached · check trade-offs':'Target reached';
+ return '<h3>'+title+'</h3><p>'+esc(stat)+' · Target '+value(test.after[stat])+' · Replacement '+value(result.after[stat])+'</p>'+
+   losses.map(k=>'<p class="stale">'+esc(k)+' '+value(result.before[k])+' → '+value(result.after[k])+'</p>').join('');
+}
+
 function bind(root,data,run,pasted){
  const groups=data.skills.filter(s=>s.gems.length&&s.enabled!==false);
  root.innerHTML=controls(data,groups);
+ if(pasted?.target)root.querySelector('form').insertAdjacentHTML('afterbegin','<h3>Test a replacement</h3><p>Target · '+esc(pasted.target.label)+'</p>');
  const form=root.querySelector('form'),find=id=>root.querySelector('#compare-'+id);
  const result=find('result'),main=find('main');
  if(!main.options.length)throw new Error('Enable a skill in your PoB2 save before comparing.');
@@ -112,7 +129,10 @@ function bind(root,data,run,pasted){
    if(find('plan')?.checked)changes.plan=true;
    fields.disabled=true;
    result.innerHTML='<div class="progress"><span class="spinner"></span>Calculating in PoB2…</div>';
-   try{result.innerHTML=comparisonResult(await run(changes))}
+   try{
+     const comparison=await run(changes);
+     result.innerHTML=targetResult(pasted?.target,comparison,changes)+comparisonResult(comparison);
+   }
    catch(error){result.innerHTML='<p class="failure notice">'+esc(error.message)+'</p>'}
    finally{fields.disabled=false}
    if(result.getBoundingClientRect().top>window.innerHeight-80)result.scrollIntoView({block:'start'});

@@ -19,7 +19,7 @@ const assets={
   '/':'text/html','/style.css':'text/css','/tree.css':'text/css',
   '/app.js':'text/javascript','/tree.js':'text/javascript','/views.js':'text/javascript','/reports.js':'text/javascript',
   '/characters.js':'text/javascript','/checks.js':'text/javascript','/updates.js':'text/javascript',
-  '/compare.js':'text/javascript','/equipment.js':'text/javascript','/coach.js':'text/javascript','/settings.js':'text/javascript',
+  '/rotation.js':'text/javascript','/compare.js':'text/javascript','/equipment.js':'text/javascript','/coach.js':'text/javascript','/settings.js':'text/javascript',
   '/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'
 };
 const postRoutes=new Set([...treeRoutes,'/api/compare','/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters']);

@@ -6,6 +6,7 @@ import {createChecks} from './checks.js';
 
 import {coach,openExperiment} from './coach.js';
 import {equipment,bindEquipment} from './equipment.js';
+import {mountRotation} from './rotation.js';
 import {mountComparison} from './compare.js';
 import {defaults,setupCard,openSetup,openSettings,showRecovery} from './settings.js';
 
@@ -13,6 +14,7 @@ const $=s=>document.querySelector(s);
 const token=$('meta[name=buildsmith]').content;
 const modal=$('#modal');
 let state, active=localStorage.getItem('active'), section='overview',timer;
+let savedMode='',gearTarget;
 let filterPreview=null;
 const prefs=()=>({...defaults,...state?.preferences,goalGem:build()?.preferences?.goalGem??true});
 const filterFor=b=>({focus:b?.preferences?.focus||'auto',stage:b?.preferences?.stage||'auto'});
@@ -88,7 +90,7 @@ function treeReceipt(b){
  return `<details class="tree-change" ${failed?'open':''}><summary>${esc(title)}</summary>${content}</details>`;
 }
 const build=()=>state?.builds.find(b=>b.id===active&&!b.archived);
-const choose=(id)=>{active=id;section='overview';checks.reset();localStorage.setItem('active',active||'')};
+const choose=(id)=>{active=id;section='overview';savedMode='';gearTarget=null;checks.reset();localStorage.setItem('active',active||'')};
 function notify(msg){
   const e=modal.open?$('#error'):$('#toast');
   e.textContent=msg;e.hidden=false;clearTimeout(timer);
@@ -117,7 +119,7 @@ const checks=createChecks({
  api,act:(...args)=>act(...args),notify,render:()=>render(),
  settings:()=>exportSettings(active),keepDraft,counter:()=>$('#news-elapsed'),
  show(){
-   section='discoveries';main();
+   section='discoveries';savedMode='';main();
    if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
    else $('.tabs').scrollIntoView({block:'start'});
  }
@@ -350,22 +352,29 @@ function main(installFilter=false){
    return;
  }
  if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn("backup","Restore last save","hist")}${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
- const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree'],['compare','Compare build','flow']]:[]),['discoveries','Discoveries','search'],['equipment','Compare gear','shield'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ const tabs=[['overview','Overview','grid'],['discoveries','Results','search'],...(b.character?[['tree','Passive tree','tree'],['compare','Compare','flow']]:[])];
+ const tools=[['equipment','Compare gear','shield'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ const tool=tools.find(([id])=>id===section);
+ const extra='<details class="tool-menu"><summary>'+esc(tool?.[1]||'More')+'</summary><div>'+tools.map(([id,label,ic])=>btn('tab',label,ic,id===section?'current':'',id)).join('')+'</div></details>';
  const progress=checks.progress();
  const pasted=section==='compare'&&$('#gear-paste')?.value.trim();
  const pendingItem=pasted?{text:pasted,slot:$('#gear-slot').selectedOptions[0].dataset.slot}:null;
  const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
-  compare:()=>heading('Compare build','','Free on this PC. PoB2 tests a copy. Your files stay unchanged.')+'<div id="comparison"></div>',
-  equipment,discoveries:b=>discoveries(b,{...progress,preferences:prefs(),files:receiptFor(b),plan:planSummary(b)}),
+  compare:()=>heading('Compare build',btn('tab','Compare gear','shield','','equipment'),'Free on this PC. PoB2 tests a copy. Your files stay unchanged.')+'<div id="comparison"></div>',
+  equipment,discoveries:b=>discoveries(b,{...progress,savedMode,preferences:prefs(),files:receiptFor(b),plan:planSummary(b)}),
   sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
  $('#main').innerHTML=`<header class="banner">
  <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
  <h1>${esc(b.name)}</h1><div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div>
  <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${progress.busy&&section!=='discoveries'?btn('stop','Stop search','stop'):''}</div></header>
- <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
+ <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}${extra}</nav>
  <div class="canvas">${views[section](b)}</div>`;
  syncPanes();
- if(section==='compare')void mountComparison($('#comparison'),api,{id:b.id,version:state.version},pendingItem);
+ if(section==='discoveries'){
+   const panel=$('[data-rotation]');
+   if(panel)mountRotation(panel,b,panel.dataset.rotation==='review'?b.research?.pob:b.news?.pob);
+ }
+ if(section==='compare')void mountComparison($('#comparison'),api,{id:b.id,version:state.version},gearTarget?{slot:gearTarget.target.slot,text:pendingItem?.text||'',target:gearTarget}:pendingItem);
  if(section==='equipment')bindEquipment($('.canvas'),b,b.preferences,options=>act('configure',{options}).catch(e=>notify(e.message)));
  if($('#gear-build'))$('#gear-build').onclick=()=>$('.tabs [data-value="compare"]').click();
  if(section==='tree')void mountTree(b);
@@ -531,12 +540,17 @@ async function action(a,v) {
   case 'select':if(v!==active){choose(v);render(true)}break;
   case 'new':editor(true);break;
   case 'edit':editor(false,v);break;
+  case 'saved-check':
+    savedMode=v;checks.reset();main();$('#main').scrollTop=0;break;
+  case 'target-item':
+    gearTarget=b.research?.pob?.tests[Number(v)];
+    section='compare';main();$('#main').scrollTop=0;break;
   case 'tab':
     if(v==='filter'&&!canFilter(b))return;
-    if(v===section)return;
+    if(v===section){$('.tool-menu')?.removeAttribute('open');return}
     $('#toast').hidden=true;
-    section=v;main();
-    $('.tabs .current')?.focus({preventScroll:true});
+    section=v;savedMode='';gearTarget=null;main();
+    ($('.tool-menu .current')?$('.tool-menu summary'):$('.tabs .current'))?.focus({preventScroll:true});
     if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
     else $('.tabs')?.scrollIntoView({block:'start'});
     break;
@@ -580,15 +594,16 @@ async function action(a,v) {
   case 'import':$('#import').click();break;
   case 'help':dialog('How to use Buildsmith',`<h3>1. Start with your character</h3>
  <p>Import a character in Path of Building 2. Buildsmith checks PoB2’s last character response and linked XML saves every few seconds. For the first import of a saved build, choose My characters. If you edit the setup, use Refresh to compare it before syncing. Reviews use the imported setup and your goal. Duplicate a build to experiment separately.</p>
- <h3>2. Improve my build</h3><p>Codex checks current player builds, ranks upgrades and previews compatible passives. You can enable automatic changes in Settings. Review the changes or undo them in Discoveries. Find player builds runs a separate advice-only search.</p>
+ <h3>2. Improve my build</h3><p>Codex checks current player builds, ranks upgrades and previews compatible passives. You can enable automatic changes in Settings. Review the changes or undo them in Results. Find player builds runs a separate advice-only search.</p>
  <h3>3. Compare and adapt</h3><p>Use Save tip to notes to review a player’s advice before adding it. Sources also accepts Path of Building 2 exports and labeled text. Select a source to compare or copy specific fields. History lets you undo a change.</p>
  <h3>4. Save game files</h3><p>Preview the planner or loot filter, then save the file you want. Settings can save both when your plan changes. Choose each saved version inside PoE2.</p>
  <h3>5. Explore game news</h3><p>Choose What changed? for patch impact or What am I missing? for new player strategies. Expand the evidence to check sources or create an experimental copy. Apply to plan adds compatible passives. Undo restores the prior plan. Save files separately unless automatic saving is on.</p>
- <p class="hint">Buildsmith stores planning notes. It cannot control games, simulate damage or validate in-game requirements.</p>
+ <p class="hint">Buildsmith stores planning notes. PoB2 estimates damage locally. Check timing and requirements in game.</p>
  <p class="hint">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>`);break;
  }
 }
 document.addEventListener('click',e=>{
+ if(!e.target.closest('.tool-menu'))$('.tool-menu')?.removeAttribute('open');
  const t=e.target.closest('button[data-act]');
  if(t)action(t.dataset.act,t.dataset.value).catch(err=>notify(err.message));
 });
