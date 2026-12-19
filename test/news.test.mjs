@@ -240,3 +240,40 @@ test('optional passive indexes resolve locally and invalid selections leave the 
   assert.deepEqual(report.ideas[1].passiveIds,[]);
   assert.match(report.checks.join(' '),/passives/);
 });
+
+test('the forum audit reconciles language variants without upgrading mirrors, cached pages or comments',async t=>{
+  const cli=fakeCLI(t);
+  const {snapshot}=await import('../lib/patch-index.mjs');
+  cli.result.league=snapshot.league;
+  cli.result.sources=snapshot.posts.map(({link,label})=>({...sample.sources[0],link,title:label,summary:'Synthetic.'}));
+  cli.links=cli.result.sources.map(s=>s.link.replace('/community','/en/community'));
+  const report=await exploreNews(fixture);
+  assert.equal(report.audit.observed,20);
+  assert.match(report.audit.notice,/may be missing/);
+  assert.equal(report.audit.posts.at(-1).label,'1.0.0c Hotfix 5');
+  assert.match(report.audit.corrections[0].topic,/Igniferis/);
+  cli.result.sources[0].link+='/comment/1';
+  cli.result.sources[1].author='Player';
+  cli.result.sources[2].status='upcoming';
+  cli.result.sources[3].summary='';
+  cli.links=null;
+  const next=await exploreNews({...fixture,news:report});
+  assert.equal(next.audit.observed,16);
+  assert.deepEqual(next.audit.posts.slice(0,4).map(x=>x.state),['Cached','Unconfirmed','Unconfirmed','Unconfirmed']);
+  cli.links=[];
+  assert.equal((await exploreNews(fixture)).audit.observed,0);
+  cli.result.league='Another league';
+  assert.deepEqual((await exploreNews(fixture)).audit.posts,[]);
+});
+
+test('corrections require two distinct dated live sources in order after source filtering',async t=>{
+  const cli=fakeCLI(t);
+  const {snapshot}=await import('../lib/patch-index.mjs');
+  cli.result.league=snapshot.league;
+  cli.result.sources=[null,...snapshot.posts.slice(1,4).map(({link})=>({...sample.sources[0],link,summary:'Synthetic.'}))];
+  cli.links=cli.result.sources.slice(1).map(s=>s.link);
+  cli.result.sources[3].author='Player';
+  cli.result.corrections=[[1,2],[2,1],[1,1],[1,0],[1,3],[1,77],[1,2]].map(([earlier,later])=>({earlier,later,topic:'Revised'}));
+  const r=await exploreNews(fixture);
+  assert.deepEqual(r.audit.corrections.filter(x=>!x.checked),[{from:snapshot.posts[1].link,to:snapshot.posts[2].link,topic:'Revised'}]);
+});

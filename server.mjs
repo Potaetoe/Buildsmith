@@ -159,7 +159,10 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(asking) busy=true;
       try {
         const context={};
-        if(data.op==='news')context.progress=value=>{newsProgress=value};
+        if(data.op==='news'){
+          context.progress=value=>{newsProgress=value};
+          context.indexRequest=fetch;
+        }
         const editPicks=['applyTreePicks','undoTreePicks','applyIdea'].includes(data.op);
         if(editPicks||data.op==='news'||(asking&&isCharacterReview(data))){
           const b=db.read().builds.find(b=>b.id===data.id&&!b.archived);

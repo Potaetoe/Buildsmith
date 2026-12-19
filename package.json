@@ -1,6 +1,6 @@
 {
   "name": "buildsmith-local",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "PoE2 desktop companion for Path of Building 2 and Codex",

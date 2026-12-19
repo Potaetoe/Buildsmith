@@ -45,6 +45,10 @@ node --test
 
 The packager uses Windows Installer, MakeCab and the Windows .NET compiler. It verifies the publishers of Node.js and the SDK DLLs. To build offline, use `-NodeLicense` with the matching Node.js LICENSE file and `-WebView2Directory` with the three signed 1.0.2365.46 components. It tests a clean staging folder, then verifies the embedded cabinet, file hashes, shortcut, install scope and upgrade rules. Find the result in `dist\Buildsmith-Setup-x64.msi`. The stage excludes personal data, test fixtures and the inactive GGG adapter.
 
+## Maintaining the patch checklist
+
+For patch coverage updates, inspect the rendered [official forum](https://pathofexile2.com/community/patch-notes/new) in newest order through the league launch, including any earlier pre-release notes. Compare the complete set of IDs with the independent log. Check original and later staff posts before changing correction pairs. Update the dated inventory and league in `lib/patch-index.mjs` and its tests together. Keep community links as discovery leads. Run `node --test test/patch-index.test.mjs test/news.test.mjs test/design.test.mjs` and a live news search against the current import.
+
 ## Automatic releases
 
 The Windows workflow runs on pull requests, pushes to main and manual dispatch. A disposable Windows runner installs a synthetic older version, upgrades to the staged installer, checks the Start menu and runs the native smoke tests. It uninstalls the app and checks for leftovers.

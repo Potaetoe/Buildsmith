@@ -25,6 +25,12 @@ test('news renders source provenance, comparisons and safe plan actions for the 
     'Incomplete coverage','Existing skill','Example #5','apply-idea','experiment','save-idea','discuss-idea',
     '&lt;swap&gt;','&lt;img&gt;','href="https://example.org/test"'])assert.ok(html.includes(text),text);
   assert.doesNotMatch(html,/<img>|<swap>/);
+  b.news.audit={forum:'https://pathofexile2.com/community/patch-notes/new',discovery:'javascript:alert(1)',
+    notice:'Incomplete',findings:[],additional:[],posts:[{link:'https://pathofexile2.com/community/post/683',label:'Launch',state:'Missing'}],
+    corrections:[{from:'https://pathofexile2.com/community/post/683',to:'https://pathofexile2.com/community/post/2941',topic:'<correction>'}]};
+  assert.match(render(b),/Launch<\/a> · Missing/);
+  assert.match(render(b),/&lt;correction&gt;/);
+  assert.doesNotMatch(render(b),/javascript:|<correction>/);
   b.treePlan={date:'new plan'};
   b.news.planUpdate={canUndo:true,names:['Example'],added:[5]};
   const changed=render(b);

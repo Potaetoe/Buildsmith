@@ -171,6 +171,22 @@ function newsReceipt(b){
  <div class="flex wrap">${btn('tab','Passive tree','tree','','tree')}${change.canUndo?btn('undo-picks','Undo Codex changes','hist'):''}</div>
  ${fileStatus(receiptFor(b))}</section>`;
 }
+function patchCoverage(audit){
+ if(!audit)return '';
+ const link=(url,label)=>/^https:\/\/(?:pathofexile2\.com\/community\/(?:post\/\d+|patch-notes\/new)|waypost\.gg\/poe-2\/patch-notes)$/.test(url)?
+   `<a class="origin" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(label)}</a>`:esc(label);
+ const label=url=>audit.posts.find(p=>p.link===url)?.label||'Post '+url.split('/').pop();
+ const anchor=url=>link(url,label(url));
+ return `<p class="hint">${esc(audit.notice)}</p>
+ <details><summary>Patch checklist and corrections</summary>
+ <p>${link(audit.forum,'GGG patch forum')} · ${link(audit.discovery,'Waypost index')}
+ ${audit.available&&audit.posts.length?' · '+esc(audit.matched)+' matching links':''}</p>
+ ${audit.corrections.map(c=>`<p><strong>${c.checked?'Checked '+esc(c.checked):'Codex interpretation'}</strong> · ${anchor(c.from)} → ${anchor(c.to)}<br>${esc(c.topic)}</p>`).join('')}
+ ${audit.posts.length?`<p>Observed means the search record included the link and Codex summarized the post. It does not verify every edit.</p>
+ <ul class="lines">${audit.posts.map(p=>`<li>${anchor(p.link)} · ${esc(p.state)}${p.absent?' · Missing from Waypost':''}<br>${esc(p.topic)}</li>`).join('')}</ul>`:''}
+ ${audit.additional.length?`<p>Other links from Waypost may include announcements. Verify their contents separately.</p>
+ <ul class="lines">${audit.additional.map(url=>`<li>${anchor(url)}</li>`).join('')}</ul>`:''}</details>`;
+}
 function newsView(b){
  const r=b.news;
  const running=busy&&requestMode==='news';
@@ -184,6 +200,7 @@ function newsView(b){
  const league=[known(r.league)&&r.league,known(r.leagueStart)&&'Started '+r.leagueStart,known(r.currentPatch)&&'Patch '+r.currentPatch].filter(Boolean).join(' · ');
  return head+status+`<section class="ref report"><div class="flex wrap report-meta">${icon('news')}<strong>${esc(league||'News for your build')}</strong><span>${esc(date(r.date))}</span><span>${esc(r.searches)} searches</span></div>
  ${stale?'<p class="stale">Your build or plan has changed. Refresh the news before applying more ideas.</p>':''}
+ ${patchCoverage(r.audit)}
  ${r.coverage?`<details><summary>Research coverage and gaps</summary><p class="hint">${esc(r.coverage)}</p></details>`:''}
  ${r.checks?.length?`<details><summary>What to verify (${r.checks.length})</summary><ul class="lines">${r.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>`:''}
  <details ${r.ideas.length?'':'open'}><summary>Research briefing</summary><p class="preserve">${esc(r.answer)}</p></details>

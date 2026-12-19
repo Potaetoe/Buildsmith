@@ -76,7 +76,11 @@ Start with the ideas. Compare the requirements, tradeoffs and test against your 
 
 **Save idea to notes** includes citations. **Ask about this idea** prepares a follow-up. **Create experimental copy** keeps the current snapshot, plan and report in a separate build disconnected from sync. For compatible passive suggestions, **Apply to plan** validates the saved choices against the matching PoB2 tree and regenerates both game files. **Undo Codex changes** restores the previous plan and regenerates files. You still choose equipment and skills yourself.
 
-Open **Research coverage and gaps** and **What to verify** before relying on a report. The [official forum moved](https://www.pathofexile.com/forum/view-thread/4023062) and some pages require JavaScript. Pagination, corrections and staff attribution depend on what Codex can access. A refresh sends the last coverage summary and an index of previously reviewed official pages to Codex. Same-league results retain those pages separately from new evidence. Misclassified community pages no longer invalidate an entire report.
+Open **Patch checklist and corrections** to compare a fresh search with the [GGG forum sorted by newest](https://pathofexile2.com/community/patch-notes/new). Use a JavaScript-enabled browser to read the originals. The December 19, 2026 checklist covers all 20 Conquerors of Wraeclast patch threads visible from the launch notes through 1.0.0c Hotfix 5. It includes short topic labels and links to both sides of checked corrections. Codex interpretations are labeled separately.
+
+**Observed** means Codex returned a dated release summary and its search record contained the link. **Cached** means the result came from an earlier same-league report. **Unconfirmed** and **Missing** identify gaps. Even a full match cannot establish every edit, announcement or staff reply. Check **Research coverage and gaps** before relying on an interaction.
+
+Each desktop news request also checks the [Waypost index](https://waypost.gg/poe-2/patch-notes) for additional GGG links. The request contains no character fields, account data or cookies. This third-party list can lag or include unrelated announcements. Only numeric GGG post links are used for discovery. If unavailable, the dated checklist and Codex search still work. Refreshes send the last coverage summary and an index of previously reviewed official pages to Codex.
 
 ## Find player builds
 
