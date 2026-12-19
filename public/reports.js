@@ -76,17 +76,17 @@ function newsIdea(b,idea,index,stale){
  return `<article class="ref idea" tabindex="-1">
  <div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${esc(idea.title)}</h3></div>
  <small>${esc(evidence(idea.sourceIds.map(i=>b.news.sources[i])))} · ${esc(status)}</small>
- ${technique?'<p>'+esc(idea.change)+'</p>'+line('Before trying',idea.requirements)+line('Test',idea.test):''}
+ ${technique?'<p>'+esc(idea.change)+'</p>'+line('Difference',idea.difference)+line('When',idea.timing)+line('Tradeoff',idea.tradeoff)+line('Before trying',idea.requirements)+line('Test',idea.test):''}
  <details><summary>Compare with my build</summary><div class="report-meta">${esc(meta.filter(Boolean).join(' · '))}</div>
  ${line('Why it matters',idea.relevance)}
- ${line('Gain',idea.gain)}${line('Tradeoff',idea.tradeoff)}
+ ${line('Gain',idea.gain)}${technique?'':line('Tradeoff',idea.tradeoff)}
  <div class="idea-compare"><div>
  <h3>${b.character?'Imported character':'Current build'}</h3>
  <p>${esc([current.className,current.level&&'Level '+current.level,current.patch].filter(Boolean).join(' · '))}</p>
  ${line('Goal',b.goal)}${line('Saved rotation',b.rotation)}
  ${planned.length?line('Planned additions',planned.length+' passive points'):''}
  ${['skills','gear','passives'].filter(k=>current[k]).map(k=>`<details><summary>${fields[k]}</summary><p class="preserve">${esc(current[k])}</p></details>`).join('')}
- </div><div><h3>Proposed change</h3><p>${esc(idea.change)}</p>${line('Difference',idea.difference)}${line('PoE2 rule',idea.rule)}${line('How it works',idea.mechanism)}${technique?'':line('Requirements',idea.requirements)}
+ </div><div><h3>Proposed change</h3><p>${esc(idea.change)}</p>${technique?'':line('Difference',idea.difference)}${line('PoE2 rule',idea.rule)}${line('How it works',idea.mechanism)}${technique?'':line('Requirements',idea.requirements)}
  ${technique?'':line('Test',idea.test)}${line('Measure',idea.measure)}</div></div></details>
  <details><summary>Supporting sources (${idea.sourceIds.length})</summary>${idea.sourceIds.map(i=>newsSource(b.news.sources[i])).join('')}</details>
  ${line('Suggested passives',ids.map((id,i)=>idea.treePicks?.[i]?.name||'Passive').join(', '))}${ids.length?`<details><summary>Passive IDs</summary>${esc(ids.join(', '))}</details>`:''}
@@ -160,7 +160,8 @@ function newsAnswer(r,interactive=false){
  return `<div role="status"><h3>${esc(r.reason==='tracked'?'Already saved for later':r.reason==='rotation'&&r.matched?'Already in your rotation':r.reason==='discovered'?'Already discovered':r.reason==='setup'?'Already in your setup':verdict||'Research briefing')}</h3></div>
  <small>${esc(evidence(cited))}</small>
  ${r.verdict==='reported'?'<p class="stale">This comes from community reports. Confirm it in official notes or test it before changing your build.</p>':''}
- ${r.mode==='techniques'&&r.pob?.tests?.length&&!r.pob.tests.some(t=>t.rank)?'<p>PoB2 couldn’t rank this result. Check the trade-offs in game.</p>':'<p class="preserve">'+esc(r.answer)+'</p>'}
+ <p class="preserve">${esc(r.answer)}</p>
+ ${r.mode==='techniques'&&r.pob?.tests?.length&&!r.pob.tests.some(t=>t.rank)?'<small>PoB2 couldn’t rank this result. Check the trade-offs in game.</small>':''}
  ${interactive&&r.mode==='techniques'&&r.ideas?.length>1?'<div class="idea-jumps">'+r.ideas.map((idea,i)=>btn('view-idea',idea.title,'arrow','plain',String(i))).join('')+'</div>':''}
  ${measurement(r.pob,r.answer)}
  ${cited.length?`<details><summary>Evidence for this answer (${cited.length})</summary>${cited.map(newsSource).join('')}</details>`:''}`;

@@ -52,6 +52,12 @@ The live counter measures completed Codex web events, including page opens and f
 
 For 24 hours, up to six source summaries from observed links can help another guided check on the same character, patch, plan, goal and rotation. The count shows notes passed to Codex. It cannot show which notes the model used. These summaries are model interpretations. The new search still needs live evidence. Older findings stay in discovery history for context and duplicate checks.
 
+## How Buildsmith finds a new technique
+
+**What am I missing?** compares your routine with saved player techniques. It highlights up to three skills with fewer prior findings and asks for different approaches to damage, defence and resource use within the existing five-action target. One search request can return two backup ideas alongside three primary ideas. Buildsmith filters repeats, checks requirements and prefers current options with matching player links. PoB2 still sees at most three distinct options. If the player labels both packs and bosses in the saved rotation, an explicit timing change and test for one encounter are compared with that routine. Ambiguous proposals are checked against both. A shorter answer is possible when evidence is weak.
+
+Six detailed reports are retained per category. As technique reports expire, up to sixteen older reports can leave brief reminders to avoid repeating a known change. These reminders cannot serve as fresh evidence. Expired reports from earlier versions cannot be recovered automatically.
+
 ## How research checks suggestions
 
 With a matching PoB2 save, each of the three guided checks measures the selected skill and current stats first. Codex receives the baseline, gem groups, equipped slot names and the usual gameplay context. Your XML file and local path stay on the PC. Live research uses your Codex allowance. Local calculations add no web searches.

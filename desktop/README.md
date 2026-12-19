@@ -92,6 +92,10 @@ Each guided action uses one CLI session. Validate candidate sources before dispa
 
 The server prepares a local baseline for character checks. `lib/recommendations.mjs` projects numeric stats and saved group names into the guided request and validates the proposed simulation. Only the internal caller can supply a verified passive target or typed support or modifier. The public comparison route accepts the manual controls only. Model output cannot select a file or supply Lua code. The result is saved with the report after the local checks finish.
 
+## Technique selection
+
+`discovery-plan.mjs` projects prior technique titles, steps, additions and applicability separately from recent evidence. The local comparison can also use older change summaries. `news-report.mjs` validates at most five returned technique candidates before selection. Prefer current ideas and eligible reminders, then observed player links and breadth of supporting sites. This is a relevance heuristic. PoB2 independently ranks the selected changes. No follow-up search is scheduled.
+
 ## Trial isolation
 
 `trial-batch.mjs` groups independent proposals for a single verification turn. The server validates each plan and passes at most eight changes to the local helper. The Lua adapter loads the engine once per batch and rebuilds the original XML before each change. Check equivalence against standalone trials in forward and reverse order when upgrading PoB2. An unsupported trial stays unranked. On engine failure the runner can retry locally in sequence. Cancellation must reject all pending work.

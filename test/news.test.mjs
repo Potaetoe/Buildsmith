@@ -553,3 +553,19 @@ test('a repeat without alternatives does not trigger a second request',async t=>
   await exploreNews(b,undefined,graph,undefined,undefined,'techniques');
   assert.equal(cli.calls.length,1);
 });
+
+test('archived and repeated candidates leave room for fourth and fifth choices in one run',async t=>{
+  const cli=fakeCLI(t),b=structuredClone(fixture);
+  b.character.fields.skills='Perforate';
+  b.pastTechniques=[{date:'2026-01-01',ideas:[{title:'Old',addition:'Support A',steps:['Perforate'],change:'Use Support A.'}]}];
+  cli.result.sources[1].status='demonstration';
+  const ideas=['A','B','B','C','D'].map((name,i)=>({...sample.ideas[0],origin:'player',sourceIds:[1],
+    title:'Link '+i,steps:['Perforate'],addition:'Support '+name,change:'Link Support '+name+' to Perforate '+i,
+    difference:'Missing support',rule:'Supported attack',applicability:'now',passiveIds:[]}));
+  Object.assign(cli.result,{ideas,verdict:'techniques-found',answerIds:[0]});
+  const report=await exploreNews(b,undefined,graph,undefined,undefined,'techniques');
+  assert.deepEqual(report.ideas.map(i=>i.addition),['Support B','Support C','Support D']);
+  assert.deepEqual(report.answerIds,[1]);
+  assert.equal(report.answer,ideas[1].change);
+  assert.equal(cli.calls.length,1);
+});
