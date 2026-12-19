@@ -133,7 +133,47 @@ if skill then
     gem.level=tostring(skill.level)
     gem.enabled=tostring(skill.enabled)
 end
-if change.plan or skill then load() end
+-- Research can request one exact support or an isolated item modifier.
+-- Only names resolved in the installed gem data and server-built modifiers are used.
+local support=change.support
+if support then
+    local group=groups[change.main]
+    local found
+    for _,g in pairs(build.data.gems) do
+        if g.name==support.name and g.grantedEffect.support and g.gameId then
+            if found then return json.encode({error="gem"}) end
+            found=g
+        end
+    end
+    if not found then return json.encode({error="gem"}) end
+    local gem={elem="Gem",attrib={nameSpec=found.name,gemId=found.gameId,variantId=found.variantId,
+        level="1",quality="0",count="1",enabled="true",enableGlobal1="true",enableGlobal2="true"}}
+    if support.replace then
+        children(group,"Gem")[support.replace].attrib=gem.attrib
+    else
+        table.insert(group,gem)
+    end
+end
+if change.mod then
+    local itemId
+    for _,v in ipairs(children(active("Items","ItemSet"),"Slot")) do
+        if v.attrib.name==change.mod.slot then itemId=v.attrib.itemId end
+    end
+    local target
+    for _,v in ipairs(children(children(root,"Items")[1],"Item")) do
+        if v.attrib.id==itemId then target=v end
+    end
+    assert(target and type(target[1])=="string")
+    target[1]=target[1]:gsub("%s+$","").."\n"..change.mod.line.."\n"
+end
+if change.plan or skill or support or change.mod then load() end
+if support then
+    local linked=false
+    for _,effect in ipairs(build.calcsTab.mainEnv.player.mainSkill.effectList) do
+        if effect.gemData and effect.gemData.name==support.name then linked=true end
+    end
+    if not linked then return json.encode({error="gem"}) end
+end
 if change.plan then
     for _,id in ipairs(change.add) do assert(build.spec.allocNodes[id],"invalid plan") end
     for id in pairs(change.remove) do assert(not build.spec.allocNodes[tonumber(id)],"invalid plan") end

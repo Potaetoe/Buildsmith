@@ -82,6 +82,10 @@ The installed app checks only the latest stable release in that repository. It a
 The pre-release Windows job verifies a per-user upgrade, removal of obsolete files, downgrade rejection and preservation of a synthetic library, backup, planner and filter through uninstall. After a new stable release, a separate hosted Windows job installs the previous public MSI, runs its bundled updater against GitHub, checks its installation signal and uses silent Windows Installer for the upgrade. This delivery check runs after publication. It cannot verify interactive prompts or game imports. To repeat it on a fresh hosted runner, run `desktop\Test-Installed.ps1 -LiveUpgrade -PreviousVersion 0.6.0` from the newer release checkout with Node 24 available.
 
 
+## Research and PoB2
+
+The server prepares a local baseline for character checks. `lib/recommendations.mjs` projects numeric stats and saved group names into the guided request and validates the proposed simulation. Only the internal caller can supply a verified passive target or typed support or modifier. The public comparison route accepts the manual controls only. Model output cannot select a file or supply Lua code. The result is saved with the report after the local checks finish.
+
 ## Local PoB2 calculations
 
 Build.ps1 also builds the x64 Calculator.exe helper and embeds Calculator.lua. Development runs use desktop/dist. The MSI installs the helper under runtime. The helper uses the player's local PoB2 LuaJIT and modules, which are not redistributed. Use a trusted Windows PoB2 installation. The local adapter implements headless callbacks based on the [PoB2 headless interface](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/dev/src/HeadlessWrapper.lua). Tested with PoB2 0.26.0. Changes to PoB2 internals can require an adapter update.

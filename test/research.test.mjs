@@ -76,7 +76,14 @@ test('concurrent single-use searches isolate evidence and count split or repeate
 test('one simulated character review writes its validated recommendations into the saved and native plan',async t=>{
   const fixture=await prepareFixture();
   t.after(fixture.cleanup);
-  const {server,origin}=await start({...fixture,port:0});
+  const measured=[];
+  async function comparisonEngine(db,data,signal,change){
+    if(!change)return {main:1,skills:[{id:1,enabled:true,name:'Attack',gems:[]}],slots:[]};
+    measured.push(change);
+    const before={Life:500,'Skill DPS':10};
+    return {skill:'Attack',before,after:before,warnings:[]};
+  }
+  const {server,origin}=await start({...fixture,port:0,comparisonEngine});
   t.after(()=>{server.closeAllConnections();server.close()});
   const token=(await (await fetch(origin)).text()).match(/name="buildsmith" content="([^"]+)"/)[1];
   const headers={'x-buildsmith':token,origin,'content-type':'application/json'};
@@ -96,6 +103,8 @@ test('one simulated character review writes its validated recommendations into t
   const result=await run(state.version);
   assert.equal(calls.length,1);
   assert.deepEqual(result.planUpdate.added,[24]);
+  assert.deepEqual(measured.at(-1).target,[...fixture.allocations,24]);
+  assert.equal(result.state.builds[0].research.pob.tests.length,1);
   assert.deepEqual(result.state.builds[0].character,before.character);
   assert.deepEqual(result.state.builds[0].treePlan.ids,[...fixture.allocations,24]);
   const p=JSON.parse(fs.readFileSync(result.files.planner.path,'utf8'));

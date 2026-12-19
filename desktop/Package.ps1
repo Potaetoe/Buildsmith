@@ -54,7 +54,7 @@ try {
         'lib\discoveries.mjs','lib\novelty.mjs','lib\future-techniques.mjs',
         'lib\build-profile.mjs','lib\build-sources.mjs','lib\build-ideas.mjs','lib\build-review.mjs',
         'lib\campaign-report.mjs','lib\research-records.mjs','lib\character-import.mjs',
-        'lib\calculator.mjs','lib\calc-source.mjs','lib\character.mjs','lib\roster.mjs','lib\importer.mjs','lib\pobtree.mjs','lib\tree-map.mjs',
+        'lib\recommendations.mjs','lib\calculator.mjs','lib\calc-source.mjs','lib\character.mjs','lib\roster.mjs','lib\importer.mjs','lib\pobtree.mjs','lib\tree-map.mjs',
         'lib\upgrades.mjs','lib\plan-history.mjs','lib\planner.mjs','lib\filter.mjs',
         'lib\game-files.mjs','lib\game-exports.mjs','lib\desktop-access.mjs',
         'lib\updates.mjs','lib\desktop-updates.mjs',

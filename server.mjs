@@ -1,3 +1,4 @@
+import {prepareProof} from './lib/recommendations.mjs';
 import {calculator} from './lib/calculator.mjs';
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
@@ -39,12 +40,12 @@ async function readCommand(req){
   return data;
 }
 
-export async function start({directory=join(root,'data'),port=48173,gameFolder=localGameFolder(),pobFolders,pobInstall=defaultInstall(),desktop=false,updates}={}) {
+export async function start({directory=join(root,'data'),port=48173,gameFolder=localGameFolder(),pobFolders,pobInstall=defaultInstall(),desktop=false,updates,comparisonEngine}={}) {
   if(desktop&&process.env.BUILDSMITH_SMOKE==='1')gameFolder=null;
   const token=randomBytes(32).toString('hex');
   let origin, db, roster, files, busy=false, newsProgress;
   let access;
-  const compare=calculator({install:pobInstall,folders:pobFolders});
+  const compare=comparisonEngine??calculator({install:pobInstall,folders:pobFolders});
   const lifetime=new AbortController();
   const server=createServer(async (req,res)=>{
     const ctrl=new AbortController();
@@ -119,6 +120,8 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
           if(b?.character){
             try{context.graph=await treeMap(b,pobInstall)}
             catch(error){if(editPicks)throw error}
+            if(researching&&(isCharacterReview(data)||['impact','techniques'].includes(data.mode))&&db.read().preferences?.cloud!==false)
+              context.proof=await prepareProof(compare,db,data,signal,b,context.graph);
           }
         }
         signal.throwIfAborted();

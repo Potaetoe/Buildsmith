@@ -30,6 +30,14 @@ Save your character in PoB2 with **Ctrl+S**. Open **Compare build**, choose a sk
 
 This feature uses no AI, account, network or game input. If a recent game import has no matching local XML, choose **My characters** and import the saved PoB2 file directly. Buildsmith checks for a matching save before each comparison. Repeating the last calculation can reuse an in-memory result.
 
+## How research checks suggestions
+
+With a matching PoB2 save, each of the three guided checks measures the selected skill and current stats first. Codex receives the baseline, gem groups, equipped slot names and the usual gameplay context. Your XML file and local path stay on the PC. Live research uses your Codex allowance. Local calculations add no web searches.
+
+Buildsmith asks for a specific change, validates the reply and runs PoB2 before saving the report. **See PoB2 numbers** shows the full comparison. One gem change, support link or isolated gear modifier can be tested alongside a separate passive comparison. The passive comparison starts from the saved plan so you can see the effect of just the new picks. If the plan cannot be tested, those picks stay out of the plan.
+
+An extra modifier assumes the rest of the equipment stays the same. Use **Compare gear** and **Test in my build** for an actual replacement. Confirm sockets, support availability, point budget and requirements. PoB2 cannot establish patch history, availability of specific gear, or performance of a rotation in combat. Current stats alone do not verify a tip. If the calculator or matching save is missing, live research can still run and shows the limitation.
+
 ## What can I try next?
 
 - **What changed?** compares changes to the game with your imported skills, equipment, passives and goal. Look for the short answer and supporting links. When available, **Last PoB2 refresh** shows fields changed by a local import separately from patch effects. “No impact confirmed” applies only to the evidence found.

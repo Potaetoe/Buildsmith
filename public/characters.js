@@ -2,7 +2,7 @@ import {esc,fields,icon,btn,date,rows} from './views.js';
 import {staleReport} from './reports.js';
 
 const characterSource=c=>c.fromGame?'GGG via PoB2':c.source==='file'?'PoB2 export':'PoB2 save';
-const reviewNotice=p=>p?.cloud===false?'Live checks are off.':'Review uses your Codex allowance with your setup, rotation, discoveries and goal. '+(p?.autoApply?'Compatible passives are applied.':'Preview changes before applying.')+(p?.autoExport?' Plan changes write both game files.':' Your files stay unchanged.');
+const reviewNotice=p=>p?.cloud===false?'Live checks are off.':'Review uses your Codex allowance with your setup, PoB2 stats, rotation, discoveries and goal. '+(p?.autoApply?'Compatible passives are applied.':'Preview changes before applying.')+(p?.autoExport?' Plan changes write both game files.':' Your files stay unchanged.');
 function characterCounts(c){
  return `<div class="character-counts">${[['equipment','Equipped'],['skills','Skill groups'],['passives','Passives']].map(([key,name])=>
   `<span><b>${esc(c.counts[key]??'—')}</b> ${name}</span>`).join('')}</div>`;
