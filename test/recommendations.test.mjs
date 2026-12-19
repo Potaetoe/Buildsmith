@@ -70,3 +70,13 @@ test('a fallback attack after a repeat instruction is a separate routine',()=>{
   assert.equal(duplicateTechnique({steps,change:steps.join(' then ')},profile),undefined);
   assert.equal(rotationLabel(profile,['Open','Strike','Dash']),'Open → Strike → Dash');
 });
+
+test('a future swap measures a named replacement without claiming the support is owned',async()=>{
+  const {verify}=await start();
+  const idea={applicability:'later',change:'Acquire New and replace Old on Attack.',steps:['Attack'],addition:'New',requiredSkills:['New']};
+  const proof=await verify({ideas:[idea]},'techniques');
+  assert.equal(proof.tests[0].label,'Attack · Old → New');
+  assert.match(proof.note,/still need New/);
+  const incomplete=await verify({ideas:[{...idea,change:'Try New on Attack.'}]},'techniques');
+  assert.equal(incomplete.tests.length,0);
+});
