@@ -56,6 +56,8 @@ jobs:
 
   release:
     needs: windows
+    outputs:
+      previous: ${{ steps.publish.outputs.previous }}
     if: github.repository == 'Potaetoe/Buildsmith' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -72,6 +74,7 @@ jobs:
           merge-multiple: true
           path: installer
       - name: Publish a new stable version from the head of main
+        id: publish
         working-directory: installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,7 +117,31 @@ jobs:
           fi
           gh release create "$tag" "$msi" "$msi.sha256" --target "$GITHUB_SHA" \
             --latest --title "Buildsmith $version" \
-            --notes "Run $msi on Windows x64. Close Buildsmith before upgrading. Your existing character library is preserved."
+            --notes "Run $msi on Windows x64. Close Buildsmith before upgrading. Your existing character library is preserved." --generate-notes
           gh api "$api/releases/latest" | jq -e --arg tag "$tag" --arg msi "$msi" --arg hash "sha256:$hash" '
             .tag_name == $tag and .draft == false and .prerelease == false and
             ([.assets[] | select(.name == $msi and .state == "uploaded" and .digest == $hash)] | length == 1)'
+          previous=$(grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' <<< "$releases" | sort -V | tail -1 || true)
+          echo "previous=${previous#v}" >> "$GITHUB_OUTPUT"
+
+  live-upgrade:
+    needs: release
+    if: needs.release.outputs.previous != ''
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Upgrade through the previous public release
+        shell: powershell
+        env:
+          PREVIOUS: ${{ needs.release.outputs.previous }}
+        run: |
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          .\desktop\Test-Installed.ps1 -LiveUpgrade -PreviousVersion $env:PREVIOUS

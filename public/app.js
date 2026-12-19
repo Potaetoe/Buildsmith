@@ -131,25 +131,65 @@ function treeReceipt(b){
     files?'PoE2 files · View placement details':'Review passive suggestions';
  return `<details class="tree-change" ${failed?'open':''}><summary>${esc(title)}</summary>${content}</details>`;
 }
+function newsSource(s){
+ const label={live:'Official release',upcoming:'Official announcement',demonstration:'Player demonstration',discovery:'Community discovery',theory:'Community theory'};
+ const meta=[label[s.status],s.author,s.published,s.patch&&s.patch!=='unknown'?'Patch '+s.patch:'',s.cached?'Previously reviewed':'',
+   s.evidence==='observed'?'Link in search record':s.evidence==='cited'?'Check link manually':''];
+ return `<div class="news-source"><div><strong>${esc(s.title)}</strong><small>${esc(meta.filter(Boolean).join(' · '))}</small>
+ ${s.summary?`<p>${esc(s.summary)}</p>`:''}${s.supersededBy?`<p class="stale">Superseded by ${esc(s.supersededBy)}</p>`:''}</div>${sourceLink(s)}</div>`;
+}
+function newsIdea(b,idea,index,stale){
+ const key=String(index),current=b.character?.fields||b;
+ const line=(label,value)=>value?`<p><b>${label}</b> · ${esc(value)}</p>`:'';
+ const meta=[idea.origin==='experiment'?'AI experiment':idea.origin==='player'?'Player strategy':'',idea.confidence&&idea.confidence+' confidence',idea.timing];
+ const ids=idea.passiveIds||[];
+ const canApply=ids.length&&!stale&&b.character;
+ const planned=b.treePlan?.ids?.filter(id=>!b.treePlan.base?.includes(id))||[];
+ return `<article class="ref idea">
+ <div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${esc(idea.title)}</h3></div>
+ <div class="report-meta">${esc(meta.filter(Boolean).join(' · '))}</div>
+ <p>${esc(idea.change)}</p>${line('Why it matters',idea.relevance)}
+ ${line('Gain',idea.gain)}${line('Tradeoff',idea.tradeoff)}
+ <details><summary>Compare with my build</summary><div class="idea-compare"><div>
+ <h3>${b.character?'Imported character':'Current build'}</h3>
+ <p>${esc([current.className,current.level&&'Level '+current.level,current.patch].filter(Boolean).join(' · '))}</p>
+ ${line('Goal',b.goal)}
+ ${line('Planned additions',planned.map(id=>'#'+id).join(', '))}
+ ${['skills','gear','passives'].filter(k=>current[k]).map(k=>`<details><summary>${fields[k]}</summary><p class="preserve">${esc(current[k])}</p></details>`).join('')}
+ </div><div><h3>Proposed change</h3><p>${esc(idea.change)}</p>${line('How it works',idea.mechanism)}${line('Requirements',idea.requirements)}
+ ${line('Test',idea.test)}${line('Measure',idea.measure)}</div></div></details>
+ <details><summary>Supporting sources (${idea.sourceIds.length})</summary>${idea.sourceIds.map(i=>newsSource(b.news.sources[i])).join('')}</details>
+ ${line('Suggested passives',ids.map((id,i)=>[idea.treePicks?.[i]?.name,'#'+id].filter(Boolean).join(' ')).join(', '))}
+ <div class="flex wrap">${canApply?btn('apply-idea','Apply to plan','check','solid',key):''}${btn('save-idea','Save idea to notes','book','',key)}${btn('discuss-idea','Ask about this idea','chat','plain',key)}</div></article>`;
+}
+function newsReceipt(b){
+ const change=b.ideaReview?.planUpdate?.canUndo?b.ideaReview.planUpdate:b.news.planUpdate;
+ if(!change||change.superseded)return '';
+ return `<section class="plan-summary" id="idea-receipt" tabindex="-1"><h3>Passive plan</h3>
+ <p role="status">${esc(change.message)}</p>
+ ${change.canUndo?`<ul class="lines">${change.added.map((id,i)=>`<li>Added ${esc(change.names?.[i])} #${esc(id)}</li>`).join('')}</ul>`:''}
+ <div class="flex wrap">${btn('tab','Passive tree','tree','','tree')}${change.canUndo?btn('undo-picks','Undo Codex changes','hist'):''}</div>
+ ${fileStatus(receiptFor(b))}</section>`;
+}
 function newsView(b){
  const r=b.news;
  const running=busy&&requestMode==='news';
  const action=running?btn('stop','Stop search','stop'):btn('explore-news','Explore game news','news','solid');
- const head=heading('Game news',action,'Codex checks PoE2 announcements, patch notes and player discoveries against your build. This uses one live review and leaves your plan unchanged.');
- const status=running?`<div class="notice progress" role="status"><span class="spinner"></span>Looking for changes that affect your build and new ways to play it.</div>`:
+ const head=heading('Game news',action,'One live Codex review checks league changes and player discoveries against your build. You choose what to apply.');
+ const status=running?`<div class="notice progress"><span class="spinner"></span><span role="status">Searching for league patch notes, hotfixes, Reddit discussions, guides, videos and player builds.</span><span role="timer" id="news-elapsed"></span></div>`:
    lastError&&lastMode==='news'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous report is still here.':''}</div>`:'';
- if(!r)return head+status+`<div class="empty">${icon('news',32)}<h3>What changed for ${esc(b.className||b.name)}?</h3><p>Find an upgrade you can test now or a reason to play the build again. Each idea includes a tradeoff, a test and dated sources.</p></div>`;
+ if(!r)return head+status+`<div class="empty">${icon('news',32)}<h3>What changed for ${esc(b.className||b.name)}?</h3><p>Find an upgrade to test now or a new way to play. Compare the requirements and tradeoffs before changing your plan.</p></div>`;
  const stale=r.snapshot!==b.character?.date||r.planDate!==b.treePlan?.date||Object.entries(r.profile||{}).some(([k,v])=>!['name','notes'].includes(k)&&b[k]!==v);
- const source=s=>`<div class="news-source"><div><strong>${esc(s.title)}</strong><small>${esc([s.author,s.published,s.patch&&s.patch!=='unknown'?'Patch '+s.patch:'',({live:'Live',upcoming:'Upcoming',theory:'Player theory'})[s.status]].filter(Boolean).join(' · '))}</small></div>${sourceLink(s)}</div>`;
- return head+status+`<section class="ref report"><div class="flex wrap report-meta">${icon('news')}<strong>News for your build</strong><span>${esc(date(r.date))}</span><span>${r.searches} searches</span></div>
- ${stale?'<p class="stale">Your build has changed. Refresh the news before testing these ideas.</p>':''}
- <p class="preserve">${esc(r.answer)}</p>
+ const known=value=>value&&value!=='unknown';
+ const league=[known(r.league)&&r.league,known(r.leagueStart)&&'Started '+r.leagueStart,known(r.currentPatch)&&'Patch '+r.currentPatch].filter(Boolean).join(' · ');
+ return head+status+`<section class="ref report"><div class="flex wrap report-meta">${icon('news')}<strong>${esc(league||'News for your build')}</strong><span>${esc(date(r.date))}</span><span>${esc(r.searches)} searches</span></div>
+ ${stale?'<p class="stale">Your build or plan has changed. Refresh the news before applying more ideas.</p>':''}
+ ${r.coverage?`<details><summary>Research coverage and gaps</summary><p class="hint">${esc(r.coverage)}</p></details>`:''}
  ${r.checks?.length?`<details><summary>What to verify (${r.checks.length})</summary><ul class="lines">${r.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>`:''}
- </section>${r.ideas.map((idea,index)=>`<article class="ref idea"><div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${idea.kind==='replay'?'Replay':'Upgrade'} · ${esc(idea.title)}</h3></div>
- <p>${esc(idea.change)}</p><p><b>Try this</b> · ${esc(idea.test)}</p><p class="hint"><b>Tradeoff</b> · ${esc(idea.tradeoff)}</p>
- ${idea.sourceIds.map(i=>source(r.sources[i])).join('')}
- <div class="flex wrap">${btn('save-idea','Save idea to notes','book','',String(index))}${btn('discuss-idea','Ask about this idea','chat','plain',String(index))}</div></article>`).join('')}
- <details class="ref"><summary>All news sources (${r.sources.length})</summary>${r.sources.map(source).join('')}</details>`;
+ <details ${r.ideas.length?'':'open'}><summary>Research briefing</summary><p class="preserve">${esc(r.answer)}</p></details>
+ ${r.ideas.length?btn('experiment','Create experimental copy','copy'):''}</section>
+ ${newsReceipt(b)}${r.ideas.map((idea,i)=>newsIdea(b,idea,i,stale)).join('')}
+ <details class="ref"><summary>All news sources (${r.sources.length})</summary>${r.sources.map(newsSource).join('')}</details>`;
 }
 function sourceLink(s){
  try{
@@ -796,6 +836,16 @@ async function ask(request,mode=web?'research':'codex',sids=selected,characterRe
  }
  chat();
  let success=false;
+ const started=Date.now();
+ const elapsed=mode==='news'?setInterval(async()=>{
+   const counter=$('#news-elapsed');
+   if(!counter)return;
+   const seconds=Math.floor((Date.now()-started)/1000)+'s';
+   try{
+     const {count,channels}=await api('news-progress',undefined,ctrl.signal);
+     counter.textContent=[seconds,count+' searches',...channels].join(' · ');
+   }catch{counter.textContent=seconds}
+ },2000):null;
  try{
    if(mode==='news')await act('news',{confirmCloud:true},ctrl.signal);
    else if(researching)await act('research',{request,confirmCloud:true,sourceIds:sids,characterReview,keepDraft:keepDraft(),settings:exportSettings(active)},ctrl.signal);
@@ -804,8 +854,9 @@ async function ask(request,mode=web?'research':'codex',sids=selected,characterRe
    if(characterReview&&build().research?.planUpdate)notify(build().research.planUpdate.message);
  }catch(e){
    if(ctrl.signal.aborted)notify('Request stopped.');
-   else lastError=e.message||'The request failed. Try again.';
+   else lastError=mode==='news'?'News research could not finish. Check your network and Codex sign-in, then try again. '+(e.message||''):e.message||'The request failed. Try again.';
  }finally{
+   clearInterval(elapsed);
    busy=null;waiting='';requestMode='';render();
    if(!success||old.trim()!==request.trim())$('#request').value=old;
    if(!researching&&matchMedia('(max-width:790px)').matches)$('#agent').scrollIntoView({block:'start'});
@@ -849,6 +900,18 @@ async function action(a,v) {
     render();notify(result.planUpdate.message);break;
   }
   case 'explore-news':await ask('Explore recent PoE2 news for my build','news',[]);break;
+  case 'experiment':
+    if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
+    await act('experiment');section='news';render(true);notify('Experimental copy created. Your original build is unchanged.');break;
+  case 'apply-idea':{
+    if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
+    const index=Number(v);
+    confirmAction('Apply to plan?',`Add compatible passives from “${b.news.ideas[index].title}” to your saved plan and regenerate the PoE2 planner and loot filter. Equipment, skills and imported passives stay unchanged.`,'Apply to plan',async()=>{
+      const result=await act('applyIdea',{index,date:b.news.date,settings:exportSettings(b.id)});
+      modal.close();render();$('#idea-receipt')?.focus();notify(result.planUpdate.message);
+    });
+    break;
+  }
   case 'save-idea':await update('saveIdea',{index:Number(v),date:b.news.date},'Saved the idea and sources to Notes. Undo it in History.');break;
   case 'discuss-idea':{
     const idea=b.news.ideas[Number(v)];
@@ -927,7 +990,7 @@ async function action(a,v) {
  <h3>3. Compare and adapt</h3><p>Use Save tip to notes to review a player’s advice before adding it. Sources also accepts Path of Building 2 exports and labeled text. Select a source to compare or copy specific fields. History lets you undo a change.</p>
  <h3>4. Ask Codex</h3><p>Web in chat starts enabled. Turn it off to focus on your own setup and selected sources. Both modes send your build, recent messages and selected source details to OpenAI using your Codex account. Keep private information out of these fields.</p>
  <h3>5. Save game files</h3><p>Save plan writes both the planner and loot filter. Save .build to PoE2 writes the selected allocation. Opening Loot filter or changing either selector writes that filter. Choose each saved version inside PoE2.</p>
- <h3>6. Explore game news</h3><p>Run a separate Codex search for dated changes and new ways to play. Save an idea with its sources to Notes or ask a follow-up in chat.</p>
+ <h3>6. Explore game news</h3><p>Compare discoveries with your build and expand supporting sources to check the evidence. Save an idea to Notes, ask Codex or create a separate experimental copy. Apply to plan adds compatible passives and updates both game files. Undo Codex changes restores the previous plan.</p>
  <p class="hint">Buildsmith stores planning notes. It cannot control games, simulate damage or validate in-game requirements.</p>
  <p class="hint">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>`);break;
  }

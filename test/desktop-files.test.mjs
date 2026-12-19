@@ -100,3 +100,44 @@ test('draft blocks saved suggestions, blocked planner folder does not prevent fi
   assert.match(saved.files.planner.error,/regular folder/);
   assert.equal(await readFile(f.planDir,'utf8'),'unrelated file');
 });
+
+test('a detached news experiment validates stored suggestions, exports, and undoes without changing the import',async t=>{
+  const {treeMap}=await import('../lib/tree-map.mjs');
+  const {profile}=await import('../lib/workspace.mjs');
+  const f=await prepareFixture();
+  t.after(f.cleanup);
+  const file=join(f.directory,'builds.json');
+  const state=JSON.parse(await readFile(file,'utf8')),original=state.builds[0];
+  const graph=await treeMap(original,f.pobInstall);
+  original.news={date:'report',searches:1,snapshot:original.character.date,treeVersion:graph.version,
+    profile:profile(original),sources:[{title:'Example',link:'https://example.com'}],
+    ideas:[{sourceIds:[0],change:'Test damage',passiveIds:[14]}]};
+  await writeFile(file,JSON.stringify(state));
+  const {origin,server}=await start({...f,port:0});
+  t.after(()=>{server.closeAllConnections();server.close()});
+  const html=await (await fetch(origin)).text();
+  const headers={origin,'content-type':'application/json','x-buildsmith':html.match(/name="buildsmith" content="(\w+)"/)[1]};
+  let version=f.version,id=f.id;
+  async function call(op,extra={},status=200){
+    const response=await fetch(origin+'/api/action',{method:'POST',headers,body:JSON.stringify({op,id,version,index:0,date:'report',...extra})});
+    const result=await response.json();
+    assert.equal(response.status,status,result.error);
+    if(result.state)version=result.state.version;
+    return result;
+  }
+  id=(await call('experiment')).id;
+  assert.notEqual(id,f.id);
+  await call('applyIdea',{date:'old'},400);
+  const r=await call('applyIdea',{passiveIds:[24]});
+  assert.deepEqual(r.planUpdate.added,[14]);
+  assert.equal(r.planUpdate.names[0],graph.nodes.find(n=>n.id===14).name);
+  assert.equal(r.files.filter.folder,f.gameFolder);
+  assert.equal(r.files.planner.folder,join(f.gameFolder,'BuildPlanner'));
+  assert.deepEqual(r.state.builds.find(b=>b.id===f.id),original);
+  await call('applyIdea',{},400);
+  const restored=(await call('undoTreePicks')).state.builds.find(b=>b.id===id);
+  assert.equal(restored.treePlan,undefined);
+  assert.equal(restored.character.source,'file');
+  assert.notEqual(restored.character.key,original.character.key);
+  assert.equal(restored.news.planUpdate.status,'undone');
+});

@@ -207,6 +207,13 @@ dialog .hint{margin:var(--sm) 0 var(--lg)}
 .plan-summary.compact{padding:var(--md) var(--lg)}
 .plan-summary.compact>p{margin:var(--sm) 0;font-size:var(--label)}
 .report{line-height:1.6}
+.notice.progress{flex-wrap:wrap}
+#news-elapsed{flex-basis:100%;overflow-wrap:anywhere}
+.idea-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:var(--space)}
+.idea-compare>div{min-width:0}
+.idea .block-head{align-items:baseline}
+.idea .report-meta{margin:var(--sm) 0}
+.news-source>div{min-width:min(100%,180px)}
 .report-meta{margin:0}
 .report-meta span{color:var(--muted)}
 .report-meta span:first-of-type{margin-left:auto}

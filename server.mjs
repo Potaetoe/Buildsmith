@@ -50,7 +50,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
     return {...result,files};
   }
   const token=randomBytes(32).toString('hex');
-  let origin, db, roster, busy=false;
+  let origin, db, roster, busy=false, newsProgress;
   let ticket=desktop?randomBytes(32).toString('hex'):null;
   const session=randomBytes(32).toString('hex');
   const server=createServer(async (req,res)=>{
@@ -91,6 +91,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       }
       if(req.headers['x-buildsmith']!==token) return send(403,{error:'Please reload Buildsmith to reconnect.'});
       if(req.method==='GET' && path==='/api/state')return send(200,db.read());
+      if(req.method==='GET' && path==='/api/news-progress')return send(200,newsProgress??{count:0,channels:[]});
       if(req.method==='GET' && path==='/api/codex-status')return send(200,await codexStatus());
       if(req.method==='GET' && path==='/api/agents')return send(200,await detectAgents({codexOnly:true}));
       if(req.method!=='POST' || !['/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters','/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner'].includes(path))return send(404,{error:'Unknown endpoint.'});
@@ -158,7 +159,8 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(asking) busy=true;
       try {
         const context={};
-        const editPicks=['applyTreePicks','undoTreePicks'].includes(data.op);
+        if(data.op==='news')context.progress=value=>{newsProgress=value};
+        const editPicks=['applyTreePicks','undoTreePicks','applyIdea'].includes(data.op);
         if(editPicks||data.op==='news'||(asking&&isCharacterReview(data))){
           const b=db.read().builds.find(b=>b.id===data.id&&!b.archived);
           context.checkSave=()=>roster.checkSave(b?.character);
@@ -175,7 +177,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         const writeFiles=!context.keepDraft&&['applied','undone','unchanged'].includes(result.planUpdate?.status);
         return send(200,writeFiles?await exportSaved(result,context.graph,data.settings):result);
       }
-      finally {if(asking) busy=false;}
+      finally {if(asking){busy=false;newsProgress=undefined}}
     }catch(e) {
       if(!res.headersSent && !ctrl.signal.aborted)send(e.status||400,{error:e.code && /^E[A-Z]+$/.test(e.code)?'Could not complete the operation. Check folder permissions and free space.':e.message});
     }

@@ -1,11 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const read=file=>readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
 const styles=read('style.css');
 const tokens=styles.match(/:root\s*\{([^}]+)\}/)[1];
 const components=styles.replace(tokens,'')+'\n'+read('tree.css');
+
+test('news renders source provenance, comparisons and safe plan actions for the matching snapshot',()=>{
+  // Keep startup suspended on its first request while rendering the actual tab.
+  const render=runInNewContext(read('app.js')+'\nnewsView',{
+    URL,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    document:{querySelector:()=>({}),addEventListener(){}},matchMedia:()=>({addEventListener(){}})
+  });
+  const b={character:{date:'import',fields:{skills:'Existing skill'}},news:{
+    snapshot:'import',date:'2026-01-01',searches:2,coverage:'Incomplete coverage',
+    ideas:[{title:'Test <swap>',origin:'experiment',confidence:'low',sourceIds:[0],
+      passiveIds:[5],treePicks:[{name:'Example',id:5}]}],
+    sources:[{title:'<img>',link:'https://example.org/test',status:'demonstration',cached:true}]
+  }};
+  const html=render(b);
+  for(const text of ['AI experiment','low confidence','Player demonstration','Previously reviewed',
+    'Incomplete coverage','Existing skill','Example #5','apply-idea','experiment','save-idea','discuss-idea',
+    '&lt;swap&gt;','&lt;img&gt;','href="https://example.org/test"'])assert.ok(html.includes(text),text);
+  assert.doesNotMatch(html,/<img>|<swap>/);
+  b.treePlan={date:'new plan'};
+  b.news.planUpdate={canUndo:true,names:['Example'],added:[5]};
+  const changed=render(b);
+  assert.doesNotMatch(changed,/apply-idea/);
+  assert.match(changed,/Added Example #5/);
+  assert.match(changed,/undo-picks/);
+});
 
 test('all tabs, controls and the passive canvas use the shared theme',()=>{
   const files=components+read('app.js')+read('tree.js');

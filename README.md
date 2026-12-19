@@ -70,11 +70,13 @@ The app uses PoB2’s existing GGG import. Only authorize inside PoB2. Buildsmit
 
 ## Explore game news
 
-Choose **Game news** and **Explore game news** to start a separate live search. Codex checks dated PoE2 announcements, patch notes and hotfixes, then looks for related player tests. The request uses your setup, goal and available planned changes. The report distinguishes live changes, upcoming changes and player theories. Check the linked pages before relying on a claim.
+Choose **Game news → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
 
-When there is evidence, the report proposes an upgrade or a new way to replay the build, with a tradeoff and a test. **Save idea to notes** keeps the experiment with its sources. **Ask about this idea** prepares a follow-up for you to send. The news report stays separate from player research and leaves the passive plan and files alone.
+Start with the ideas. Compare the requirements, tradeoffs and test against your character. Expand supporting sources to distinguish releases and announcements from player demonstrations, discoveries and theories. AI experiments are proposals. A matching URL confirms that a link appeared in the search record. Check the page itself for the claim and staff attribution.
 
-**Known limitation in 0.6.0** — A community post classified as an official change can cause the whole news report to be rejected. Use **Find player builds** for guidance from other players. Complete league patch coverage and independent guide or Reddit findings are still pending.
+**Save idea to notes** includes citations. **Ask about this idea** prepares a follow-up. **Create experimental copy** keeps the current snapshot, plan and report in a separate build disconnected from sync. For compatible passive suggestions, **Apply to plan** validates the saved choices against the matching PoB2 tree and regenerates both game files. **Undo Codex changes** restores the previous plan and regenerates files. You still choose equipment and skills yourself.
+
+Open **Research coverage and gaps** and **What to verify** before relying on a report. The [official forum moved](https://www.pathofexile.com/forum/view-thread/4023062) and some pages require JavaScript. Pagination, corrections and staff attribution depend on what Codex can access. A refresh sends the last coverage summary and an index of previously reviewed official pages to Codex. Same-league results retain those pages separately from new evidence. Misclassified community pages no longer invalidate an entire report.
 
 ## Find player builds
 

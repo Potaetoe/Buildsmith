@@ -26,11 +26,17 @@ const graph={
   nodes:[{id:1},{id:8312,name:'Bleeding',stats:['Damage']},{id:8313,name:'Attribute',stats:['+5 Dexterity'],eligible:true}]
 };
 const published=new Date().toISOString().slice(0,10);
+const details={
+  relevance:'Compare with Perforate.',mechanism:'Swap a support.',gain:'Potential damage.',
+  requirements:'One socket.',timing:'Now.',measure:'Time each run.',
+  origin:'experiment',confidence:'low',passiveIds:[]
+};
 const sample={
+  league:'Synthetic league',leagueStart:'2023-11-01',currentPatch:'1.0',coverage:'Page two missing.',
   game,patch:'1.0',answer:'Synthetic comparison.',checks:['Check the weapon set.'],
   ideas:[
-    {kind:'upgrade',title:'Support swap',change:'Change one support.',test:'Compare two runs.',tradeoff:'Check mana.',sourceIds:[0,1]},
-    {kind:'replay',title:'Try a second weapon',change:'Wait for the update.',test:'Repeat one boss.',tradeoff:'Needs Strength.',sourceIds:[2]}
+    {...details,kind:'upgrade',title:'Support swap',change:'Change one support.',test:'Compare two runs.',tradeoff:'Check mana.',sourceIds:[0,1]},
+    {...details,kind:'replay',title:'Try a second weapon',change:'Wait for the update.',test:'Repeat one boss.',tradeoff:'Needs Strength.',sourceIds:[2]}
   ],
   sources:[
     {game,patch:'1.0',title:'Synthetic PoE2 patch notes',author:'Grinding Gear Games',status:'live',
@@ -66,7 +72,9 @@ function fakeCLI(t){
 
 test('news uses imported facts, mapped plan changes and dated evidence for separate upgrade and replay experiments',async t=>{
   const cli=fakeCLI(t),before=structuredClone(fixture);
-  const report=await exploreNews(fixture,undefined,graph);
+  const updates=[];
+  const report=await exploreNews(fixture,undefined,graph,value=>updates.push(value));
+  assert.deepEqual(updates,[{count:1,channels:['GGG and patches','PoE2DB']}]);
   assert.deepEqual(fixture,before);
   assert.equal(report.searches,1);
   assert.equal(report.date.slice(0,10),published);
@@ -94,7 +102,7 @@ test('a supported no-change finding is valid, missing URL lists are disclosed an
   assert.deepEqual(report.ideas,[]);
   assert.ok(report.sources.every(s=>s.evidence==='cited'));
   assert.match(report.checks.join(' '),/without a URL list/);
-  assert.match(report.checks.join(' '),/over 30 days/);
+  assert.equal(report.coverage,sample.coverage);
   assert.match(cli.calls[0].input,/Parry/);
   assert.doesNotMatch(cli.calls[0].input,/HIDDEN-/);
 });
@@ -136,26 +144,99 @@ test('the workspace keeps news separate from player research and only saves an i
   assert.equal(cli.calls.length,2);
 });
 
-test('news fails closed on missing evidence, changed game, invalid dates, false attribution and broken references',async t=>{
+test('rejects missing evidence, changed game or patch and failed searches',async t=>{
   const cli=fakeCLI(t),before=structuredClone(fixture);
   for(const [change,expected] of [
     [m=>m.search=false,/web-search activity/],
     [m=>m.failed=true,/search failed/],
     [m=>m.result.patch='1.1',/different game or build patch/],
-    [m=>m.result.sources[0].game='Path of Exile',/wrong game/],
-    [m=>m.result.sources[0].published='2025-02-30',/publication date/],
-    [m=>m.result.sources[0].published='2999-01-01',/publication date/],
-    [m=>m.result.sources[0].link='https://pathofexile.com.evil.net/news/test',/Grinding Gear Games/],
-    [m=>m.result.sources[0].author='Player',/Grinding Gear Games/],
-    [m=>m.result.sources.forEach(s=>s.status='theory'),/Grinding Gear Games/],
-    [m=>m.links=[sample.sources[0].link],/absent from the search record/],
-    [m=>m.result.ideas[1].sourceIds=[0,3],/specific official source/],
-    [m=>m.result.ideas[1].sourceIds=[1],/specific official source/],
-    [m=>m.result.ideas[1].test='Open https://evil.net/news',/invalid text/]
+    [m=>m.result.game='Path of Exile',/different game or build patch/],
+    [m=>m.links=['https://www.reddit.com/r/pathofexile2'],/No usable/],
+    [m=>m.result.sources=[],/No usable/]
   ]){
     Object.assign(cli,{result:structuredClone(sample),search:true,links:null,failed:false});
     change(cli);
     await assert.rejects(exploreNews(fixture),expected);
   }
   assert.deepEqual(fixture,before);
+});
+
+test('full release community posts still require GGG attribution',async t=>{
+  const cli=fakeCLI(t);
+  cli.result.sources[0].link='https://pathofexile2.com/community/post/123';
+  cli.result.sources[2].link='https://pathofexile2.com/community/post/456';
+  cli.result.sources[2].author='Player';
+  assert.deepEqual((await exploreNews(fixture)).sources.map(s=>s.status),['live','theory','theory']);
+});
+
+test('misclassified player pages become theory without losing independent discoveries',async t=>{
+  const cli=fakeCLI(t);
+  cli.result.sources[0].link='https://pathofexile.com.evil.net/news/test';
+  cli.result.sources[2].author='Player';
+  cli.result.sources[1].status='demonstration';
+  Object.assign(cli.result.ideas[0],{origin:'player',confidence:'high',sourceIds:[1]});
+  const report=await exploreNews(fixture);
+  assert.deepEqual(report.sources.map(s=>s.status),['theory','demonstration','theory']);
+  assert.equal(report.ideas[0].origin,'player');
+  assert.equal(report.ideas[0].confidence,'high');
+  assert.equal(report.currentPatch,'unknown');
+  assert.match(report.checks.join(' '),/unconfirmed.*incomplete/);
+});
+
+test('bad metadata, missing URL matches and duplicates preserve original citation indexes',async t=>{
+  const cli=fakeCLI(t);
+  for(const change of [
+    s=>s.game='Path of Exile',s=>s.published='2025-02-30',s=>s.published='2999-01-01',
+    s=>s.link='https://localhost/news',()=>cli.links=sample.sources.slice(1).map(s=>s.link)
+  ]){
+    cli.result=structuredClone(sample);
+    change(cli.result.sources[0]);
+    cli.result.sources.push({...sample.sources[1]});
+    cli.result.ideas[0].sourceIds.push(3);
+    const report=await exploreNews(fixture);
+    assert.deepEqual(report.ideas.map(i=>i.sourceIds),[[0],[1]]);
+    assert.equal(report.sources.length,2);
+    assert.equal(report.sources[0].title,sample.sources[1].title);
+    assert.match(report.checks.join(' '),/incomplete/);
+  }
+});
+
+test('invalid ideas are isolated and league research has no small source limit',async t=>{
+  const cli=fakeCLI(t);
+  for(let i=0;i<50;i++)cli.result.sources.push({...sample.sources[0],link:sample.sources[0].link+i});
+  cli.result.ideas[0].test='Open https://evil.net/news';
+  cli.result.ideas.push({...sample.ideas[0],sourceIds:[-1]});
+  const report=await exploreNews(fixture);
+  assert.equal(report.sources.length,53);
+  assert.deepEqual(report.ideas,[sample.ideas[1]]);
+  assert.match(report.checks.join(' '),/omitted/);
+});
+
+test('incremental refresh keeps prior official pages separate from new citations and resets by league',async t=>{
+  const cli=fakeCLI(t);
+  const news=await exploreNews(fixture);
+  news.profile='HIDDEN-PROFILE';
+  cli.result.sources=[{...sample.sources[1],status:'discovery'}];
+  cli.result.ideas[0].sourceIds=[0];
+  const report=await exploreNews({...fixture,news});
+  assert.doesNotMatch(cli.calls[1].input,/HIDDEN-/);
+  const {previous}=JSON.parse(cli.calls[1].input.split('\n\n').at(-1));
+  assert.equal(previous.pages.length,2);
+  assert.equal(report.sources.filter(s=>s.cached).length,2);
+  assert.equal(report.ideas.length,1);
+  assert.deepEqual(report.ideas[0].sourceIds,[0]);
+  cli.result.league='Other';
+  assert.equal((await exploreNews({...fixture,news})).sources.length,1);
+});
+
+test('optional passive indexes resolve locally and invalid selections leave the idea usable',async t=>{
+  const cli=fakeCLI(t);
+  cli.result.ideas[0].passiveIds=[0];
+  cli.result.ideas[1].passiveIds=[8313];
+  const report=await exploreNews({...fixture,treePlan:null},undefined,graph);
+  assert.doesNotMatch(cli.calls[0].input,/8312|8313/);
+  assert.deepEqual(report.ideas[0].passiveIds,[8313]);
+  assert.deepEqual(report.ideas[0].treePicks,[{id:8313,name:'Attribute'}]);
+  assert.deepEqual(report.ideas[1].passiveIds,[]);
+  assert.match(report.checks.join(' '),/passives/);
 });

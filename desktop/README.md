@@ -53,3 +53,5 @@ For a release, increase the three-part numeric version in `package.json` and mer
 
 The installed app checks only the latest stable release in that repository. It accepts the exact `Buildsmith-Setup-x64.msi` asset for a higher version. A matching checksum is required before offering installation and is checked again by the Windows host before closing. Failure leaves the running version available. The automatic check does not require a GitHub account or access to a character.
 
+The pre-release Windows job verifies a per-user upgrade, removal of obsolete files, downgrade rejection and preservation of a synthetic library, backup, planner and filter through uninstall. After a new stable release, a separate hosted Windows job installs the previous public MSI, runs its bundled updater against GitHub, checks its installation signal and uses silent Windows Installer for the upgrade. This delivery check runs after publication. It cannot verify interactive prompts or game imports. To repeat it on a fresh hosted runner, run `desktop\Test-Installed.ps1 -LiveUpgrade -PreviousVersion 0.6.0` from the newer release checkout with Node 24 available.
+
