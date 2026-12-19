@@ -1,7 +1,22 @@
 import {comparisonResult} from './compare.js';
 import {esc,fields,icon,btn,date,canFilter,heading,reviewButton,fileStatus,sourceLink} from './views.js';
 
-export function measurement(pob){
+function rankedTest(test,answer,delta){
+ const top=test.rank===1;
+ const badge=test.future?'For later':top?'1 · Try first':test.rank?'#'+test.rank:'Unranked';
+ const advice=test.advice&&!answer.includes(test.advice)?'<p>'+esc(test.advice)+'</p>':'';
+ const source=test.link?sourceLink(test):'';
+ const caution=test.tradeoff?'<p class="hint">'+esc(test.tradeoff)+'</p>':'';
+ const details='<details><summary>See PoB2 numbers</summary>'+
+   (top?'':advice+caution+source)+'<div class="pob-table">'+comparisonResult({...test,warnings:[]})+'</div></details>';
+ return '<div class="pob-option'+(top?' pob-first':'')+'">'+
+   '<div class="pob-title"><span>'+esc(badge)+'</span><strong>'+esc(test.label)+'</strong></div>'+
+   '<p class="pob-delta">'+esc([test.reason?.replace(/\.$/,''),delta].filter(Boolean).join(' · ')||'No visible change in these stats.')+'</p>'+
+   (top?advice+caution+source:'')+
+   test.warnings.map(w=>'<p class="stale">'+esc(w)+'</p>').join('')+details+'</div>';
+}
+
+export function measurement(pob,answer=''){
  if(!pob)return '';
  const number=n=>Number(n.toFixed(2));
  const stats=pob.stats;
@@ -9,12 +24,15 @@ export function measurement(pob){
  const tests=pob.tests.map(test=>{
    const changed=Object.keys(test.before).filter(k=>Number.isFinite(test.after[k])&&number(test.before[k])!==number(test.after[k]));
    const text=changed.filter(k=>k!=='Average hit'||!changed.includes('Skill DPS')).slice(0,4).map(k=>k+' '+number(test.before[k])+' → '+number(test.after[k])).join(' · ');
+   if(pob.ranking||test.rank||test.reason)return rankedTest(test,answer,text);
    return '<p><strong>'+esc(test.label)+'</strong><br>'+esc(text||'No visible change in these stats.')+'</p>'+
      test.warnings.map(w=>'<p class="stale">'+esc(w)+'</p>').join('')+
      '<details><summary>See PoB2 numbers</summary><div class="pob-table">'+comparisonResult({...test,warnings:[]})+'</div></details>';
  });
  return '<div class="pob-check"><strong>'+esc(tests.length?'PoB2 · Tested on a copy':stats?'PoB2 · Current build only':'Not tested in PoB2')+'</strong>'+
-   (baseline&&!tests.length?'<p>'+esc(baseline)+'</p>':'')+tests.join('')+(pob.note?'<p>'+esc(pob.note)+'</p>':'')+
+   (baseline&&!tests.length?'<p>'+esc(baseline)+'</p>':'')+tests.join('')+
+   (pob.ranking&&tests.length?'<details><summary>How these are ranked</summary><p>'+esc(pob.ranking)+'</p></details>':'')+
+   (pob.note?'<p>'+esc(pob.note)+'</p>':'')+
    (tests.length?'<small>Each test is separate. Check timing and requirements in game.</small>':'')+'</div>';
 }
 
@@ -38,7 +56,7 @@ function newsIdea(b,idea,index,stale){
  const ids=idea.passiveIds||[];
  const canApply=ids.length&&!stale&&b.character;
  const technique=b.news.mode==='techniques'&&idea.origin==='player';
- const tracked=b.futureTechniques?.some(item=>item.date===b.news.date);
+ const tracked=b.futureTechniques?.some(item=>item.title===idea.title&&item.change===idea.change);
  const defer=technique&&!stale&&!tracked&&(idea.addition||idea.applicability==='later')&&
    idea.sourceIds.some(i=>b.news.sources[i]?.evidence==='observed'&&['discovery','demonstration'].includes(b.news.sources[i].status));
  const planned=b.treePlan?.ids?.filter(id=>!b.treePlan.base?.includes(id))||[];
@@ -94,7 +112,7 @@ function patchCoverage(audit){
 
 export const checks={
  impact:{label:'What changed?',icon:'shield',description:'Check patch effects on your setup.',progress:'Comparing patch notes and corrections with your build and saved plan…'},
- techniques:{label:'What am I missing?',icon:'people',description:'Skips repeats and can make one extra Codex request.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
+ techniques:{label:'What am I missing?',icon:'people',description:'Find new techniques and skip repeats.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
  overview:{progress:'Checking league changes, player discoveries and guides…'}
 };
 export function guidedChecks(b,busy=false,p={}){
@@ -104,8 +122,9 @@ export function guidedChecks(b,busy=false,p={}){
  return `<section class="ref guided" aria-label="Compare my build">
  <div class="guided-actions">${['impact','techniques'].map(mode=>{
    const c=checks[mode];
-   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${mode==='techniques'&&ready?'Ready to recheck · '+esc(ready.title):mode==='techniques'&&p.followUp===false?'One Codex request. No follow-up.':c.description}</p></div>`;
+   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${mode==='techniques'&&ready?'Ready to recheck · '+esc(ready.title):c.description}</p></div>`;
  }).join('')}${b.character?`<div>${reviewButton('solid full')}<p class="hint">${p.autoApply?'Apply compatible passives.':'Preview passive changes first.'} ${p.autoExport?'Saving also writes the planner and loot filter.':'Save planner and loot filter separately.'}</p></div>`:`<div>${btn('research','Find player builds','search','solid full')}<p class="hint">Get advice for your goal.</p></div>`}</div>
+ <p class="hint">Each check uses one Codex request. PoB2 comparisons are ranked on this PC for free.</p>
  <p class="hint">These checks use your Codex allowance and send your setup, PoB2 stats, rotation, goal and relevant discoveries to Codex. ${p.shareTrials?'Linked test outcomes are included.':''}</p>
  </section>`;
 }
@@ -122,12 +141,12 @@ function importComparison(b){
 
 function newsAnswer(r){
  const verdict={affected:'A change affects your build',reported:'Players report a possible change','no-confirmed-impact':'No impact confirmed',uncertain:'The evidence is incomplete',
-   future:'Something to try later','techniques-found':'A technique to try','no-match':'No matching technique found'}[r.verdict];
+   future:'Something to try later','techniques-found':r.ideas?.length>1?'Techniques to compare':'A technique to try','no-match':'No matching technique found'}[r.verdict];
  const cited=(r.answerIds||[]).map(i=>r.sources[i]).filter(Boolean);
  return `<div role="status"><h3>${esc(r.reason==='tracked'?'Already saved for later':r.reason==='rotation'&&r.matched?'Already in your rotation':r.reason==='discovered'?'Already discovered':r.reason==='setup'?'Already in your setup':verdict||'Research briefing')}</h3></div>
  ${r.verdict==='reported'?'<p class="stale">This comes from community reports. Confirm it in official notes or test it before changing your build.</p>':''}
- ${measurement(r.pob)}
- <p class="preserve">${esc(r.answer)}</p>
+ ${measurement(r.pob,r.answer)}
+ ${r.mode==='techniques'&&r.pob?.tests?.length&&!r.pob.tests.some(t=>t.rank)?'<p>No clear winner in PoB2. Test the timing in game before changing your build.</p>':'<p class="preserve">'+esc(r.answer)+'</p>'}
  ${cited.length?`<details><summary>Evidence for this answer (${cited.length})</summary>${cited.map(newsSource).join('')}</details>`:''}`;
 }
 
@@ -167,7 +186,7 @@ function researchView(b,{busy,requestMode,lastMode,lastError,lastCharacterReview
  const details=`<section class="ref report">
  <div class="flex wrap report-meta">${icon('spark',16)}<strong>${esc(reportByline(r))}</strong><span>${esc(date(r.date))}</span>${r.searches>0&&r.origin==='live'?`<span>${r.searches} ${r.searches===1?'search':'searches'}</span>`:''}</div>
  ${staleReport(b)?`<p class="stale">You’ve changed this build since the last search. Run it again for an updated plan.</p>`:''}
- ${measurement(r.pob)}
+ ${measurement(r.pob,r.answer)}
  ${reviewSummary(r.answer)}
  ${reviewFields(b,r)}
  ${r.origin==='starter'&&!staleReport(b)&&Object.keys(r.changes||{}).length&&!b.messages.some(m=>m.starter&&m.status==='pending')?btn('proposeStarter','Review starter changes','arrow','outline'):''}

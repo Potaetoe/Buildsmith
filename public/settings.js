@@ -1,6 +1,6 @@
 import {esc,btn,date} from './views.js';
 
-export const defaults={sync:true,cloud:true,followUp:true,autoApply:false,autoExport:false,shareTrials:false};
+export const defaults={sync:true,cloud:true,autoApply:false,autoExport:false,shareTrials:false};
 const goals=['Finish the campaign','Survive more hits','Beat bosses faster','Clear packs faster','Improve my gear on a budget'];
 const options=(entries,value)=>Object.entries(entries).map(([id,name])=>'<option value="'+id+'" '+(id===value?'selected':'')+'>'+name+'</option>').join('');
 
@@ -31,13 +31,13 @@ export function openSettings(b,p,{dialog,modal,save}){
  dialog('Settings','<form id="preferences"><h3>On this PC</h3>'+
    tick('sync','Sync linked PoB2 saves and the latest character')+
    tick('cloud','Allow live Codex checks when I ask')+
-   tick('followUp','Allow one extra request if a technique repeats')+
    tick('shareTrials','Share results from saved tips with Codex')+
    '<p class="hint">Checks use your Codex allowance. Custom tests, notes and measurements stay on this PC.</p>'+
    tick('autoApply','Apply compatible passives after Improve my build')+
    tick('autoExport','Save planner and filter files when the plan changes')+
    '<p class="hint">Leave both off to preview first and save files yourself.</p>'+
    '<h3>For '+esc(b.name)+'</h3><div class="pref-grid">'+
+   select('rankPriority','Rank improvements',{balanced:'Balanced',damage:'Damage first',defence:'Defence first'},'balanced')+
    select('coachFocus','Local check focus',{all:'All',skills:'Skills',gear:'Gear',tips:'Tips'},'all')+
    select('gearPriority','Gear priority',{balanced:'Balanced',defence:'Defence',offence:'Offence',attributes:'Attributes'},'balanced')+
    select('focus','Loot filter',{auto:'From build',swords:'Swords',maces:'Maces',bows:'Bows',crossbows:'Crossbows',spears:'Spears',quarterstaves:'Quarterstaves',caster:'Caster weapons',general:'General gear'},'auto')+

@@ -133,22 +133,27 @@ if skill then
     gem.level=tostring(skill.level)
     gem.enabled=tostring(skill.enabled)
 end
--- Research can request one exact support or an isolated item modifier.
+-- Research can request a gem or an isolated item modifier.
 -- Only names resolved in the installed gem data and server-built modifiers are used.
-local support=change.support
-if support then
+local support,addition=change.support,change.active
+if support or addition then
     local group=groups[change.main]
     local found
     for _,g in pairs(build.data.gems) do
-        if g.name==support.name and g.grantedEffect.support and g.gameId then
+        local effect=g.grantedEffect
+        if g.name==(support or addition).name and g.gameId and effect and
+            ((support and effect.support) or (addition and not effect.support and not effect.fromItem and not effect.fromTree)) then
             if found then return json.encode({error="gem"}) end
             found=g
         end
     end
     if not found then return json.encode({error="gem"}) end
     local gem={elem="Gem",attrib={nameSpec=found.name,gemId=found.gameId,variantId=found.variantId,
-        level="1",quality="0",count="1",enabled="true",enableGlobal1="true",enableGlobal2="true"}}
-    if support.replace then
+        level=addition and tostring(addition.level) or "1",quality="0",count="1",enabled="true",enableGlobal1="true",enableGlobal2="true"}}
+    if addition then
+        local extra={elem="Skill",attrib={enabled="true",mainActiveSkill="1",mainActiveSkillCalcs="1",set1="true",set2="true",set3="true"},gem}
+        table.insert(active("Skills","SkillSet"),extra)
+    elseif support.replace then
         children(group,"Gem")[support.replace].attrib=gem.attrib
     else
         table.insert(group,gem)
@@ -166,7 +171,7 @@ if change.mod then
     assert(target and type(target[1])=="string")
     target[1]=target[1]:gsub("%s+$","").."\n"..change.mod.line.."\n"
 end
-if change.plan or skill or support or change.mod then load() end
+if change.plan or skill or support or change.mod or addition then load() end
 if support then
     local linked=false
     for _,effect in ipairs(build.calcsTab.mainEnv.player.mainSkill.effectList) do
@@ -208,4 +213,17 @@ if gear then
     assert(slot.selItemId==item.id,"invalid slot")
 end
 if selectedSkill()~=name then return json.encode({error="skill"}) end
-return json.encode({before=before,after=stats(),skill=name,partial=partial,mismatch=mismatch,requiredLevel=requiredLevel})
+local result={before=before,after=stats(),skill=name,partial=partial,mismatch=mismatch,requiredLevel=requiredLevel}
+if addition then
+    -- Keep the original main skill comparison separate from the new skill's own cost.
+    local index=#groups+1
+    local gem=build.skillsTab.socketGroupList[index].gemList[1]
+    if gem.nameSpec~=addition.name or gem.level~=addition.level then return json.encode({error="gem"}) end
+    result.requiredLevel=gem.reqLevel or 0
+    build.mainSocketGroup=index
+    wipeGlobalCache()
+    build.calcsTab:BuildOutput(true)
+    if selectedSkill()~=addition.name then return json.encode({error="skill"}) end
+    result.activeCost=stats().ManaCost
+end
+return json.encode(result)

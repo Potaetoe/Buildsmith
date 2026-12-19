@@ -15,7 +15,7 @@ Open the sample or choose **Set my goal**. Pick a goal or write your own. Tell B
 
 - **Quick check** reads saved values on this PC. Verify old totals in the game. Use **Log a test** to track a change or **Did this help?** to rate a tip.
 - **Equipment** compares English item text against a saved slot. Choose a priority and review both gains and losses. These are item values. They cannot predict total damage or whether the item is safe to equip.
-- **Settings** controls PoB2 sync, on-demand Codex access and one follow-up for repeat ideas. These start on. Turn off live checks for local planning. Sharing results of linked trials, applying compatible passives and saving game files automatically each start off. Custom trials, measurements and private trial notes remain local.
+- **Settings** controls PoB2 sync and on-demand Codex access. These start on. Turn off live checks for local planning. Sharing results of linked trials, applying compatible passives and saving game files automatically each start off. Custom trials, measurements and private trial notes remain local.
 - Each build has its own quick check focus, gear priority, filter focus and stage. For an Eviscerate goal you can switch off the level 41 planner milestone.
 - **Restore last save** previews the previous library for all builds. Restoring leaves game files alone and pauses sync until you save Settings or restart. A single previous save is for recovery. Keep separate backups for longer history.
 
@@ -34,7 +34,11 @@ This feature uses no AI, account, network or game input. If a recent game import
 
 With a matching PoB2 save, each of the three guided checks measures the selected skill and current stats first. Codex receives the baseline, gem groups, equipped slot names and the usual gameplay context. Your XML file and local path stay on the PC. Live research uses your Codex allowance. Local calculations add no web searches.
 
-Buildsmith asks for a specific change, validates the reply and runs PoB2 before saving the report. **See PoB2 numbers** shows the full comparison. One gem change, support link or isolated gear modifier can be tested alongside a separate passive comparison. The passive comparison starts from the saved plan so you can see the effect of just the new picks. If the plan cannot be tested, those picks stay out of the plan.
+**What am I missing?** and **Improve my build** ask Codex for up to three distinct options in one request each. Buildsmith checks the sources and runs supported options separately on a copy. **What changed?** stays focused on relevant patch effects. It can return no change. Expand **See PoB2 numbers** for a full comparison.
+
+**Settings → Rank improvements** changes the order of saved comparisons locally, without starting another search. Balanced puts negative resistance gaps first, then sorts by the larger percentage gain in effective hit pool or main skill DPS. Defence first favors effective hit pool after resistance gaps. Damage first favors main skill DPS. Future ideas, unconfirmed sources, warnings and measured trade-offs can stay unranked. A hypothetical extra modifier may require a different item. Check real costs, sockets and available points before spending.
+
+New active gems can be checked for mana cost. Timing and boss effects stay unranked. Gem changes, support links and isolated gear modifiers can be tested alongside a separate passive comparison. The passive comparison starts from the saved plan so you can see the effect of just the new picks. If the plan cannot be tested, those picks stay out of the plan.
 
 An extra modifier assumes the rest of the equipment stays the same. Use **Compare gear** and **Test in my build** for an actual replacement. Confirm sockets, support availability, point budget and requirements. PoB2 cannot establish patch history, availability of specific gear, or performance of a rotation in combat. Current stats alone do not verify a tip. If the calculator or matching save is missing, live research can still run and shows the limitation.
 
@@ -46,7 +50,7 @@ An extra modifier assumes the rest of the equipment stays the same. Use **Compar
 
 Each check starts a live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Discoveries** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
 
-Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. When a technique repeats your routine, setup or prior discoveries, the search looks for alternatives. If only a duplicate comes back, Buildsmith can make one additional live Codex request within the same time limit. The search counter includes both attempts. A technique check can find no new interaction.
+Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. When a technique repeats your routine, setup or prior discoveries, the search looks for alternatives. Buildsmith skips duplicates within the same request. A technique check can find no new interaction.
 
 ### Saved for later
 
@@ -156,7 +160,7 @@ Use **Download .filter** for a manual copy. If PoE2 reports a parsing error, ret
 
 Use a current signed-in Codex CLI. If needed, follow [OpenAI’s CLI setup instructions](https://developers.openai.com/codex/cli/) and run `codex login` in PowerShell. Check `codex login status` under the same Windows account. Fresh searches use your Codex allowance. Buildsmith supplies a fixed task and relevant build data such as skills, gear, goals and passives. Previous conversations are excluded. Search terms may be sent to search providers. Keep personal or confidential information out of these fields.
 
-Each guided check starts a fresh, ephemeral Codex CLI session with web search and its own response schema. One session can perform multiple searches. A repeated technique can trigger one follow-up session. The search count measures completed search events, not cost. Manually copying labeled source fields, saving tips, reviewing existing reports and generating filters work without a model.
+Each guided check starts a fresh, ephemeral Codex CLI session with web search and its own response schema. One session can perform multiple searches. A duplicate does not start a second request. The search count measures completed search events, not cost. Manually copying labeled source fields, saving tips, reviewing existing reports and generating filters work without a model.
 
 The web runner requires a completed search event from Codex. When the CLI supplies returned URLs, source links are matched to them. If the CLI omits the URL list, the report flags that limitation. Open links to check the supporting facts. A failed or cancelled search preserves the last successful report. If Windows blocks the CLI, open Buildsmith.exe under your usual signed-in account and check that the CLI can start there.
 

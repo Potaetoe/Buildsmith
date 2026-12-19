@@ -327,7 +327,8 @@ test('technique results need a player source, a concrete difference and an appli
   assert.equal(r.ideas[0].difference,idea.difference);
   assert.equal(r.ideas[0].rule,idea.rule);
   assert.match(cli.calls[0].input,/Which practical technique/);
-  assert.match(cli.calls[0].input,/Return at most one supported idea/);
+  assert.match(cli.calls[0].input,/Return up to 3 distinct player techniques/);
+  assert.doesNotMatch(cli.calls[0].input,/Return at most one supported idea|Stop once the evidence supports one concise decision/);
   assert.doesNotMatch(cli.calls[0].input,/patchIndex|"previous"|Enumerate every/);
   for(const invalid of [{applicability:'unknown'},{origin:'experiment'},{difference:''},{rule:''},{sourceIds:[0]},{sourceIds:[1,99]}]){
     cli.result.ideas=[{...idea,...invalid}];
@@ -353,9 +354,8 @@ test('technique checks compare the saved rotation, existing setup and remembered
   assert.match(duplicate.answer,/already in your saved rotation/);
   assert.match(duplicate.answer,/Perforate → Rending Dash/);
   assert.equal(duplicate.ideas.length,0);
-  assert.equal(duplicate.searches,2);
-  assert.equal(cli.calls.length,2);
-  assert.match(cli.calls[1].input,/Follow-up: the previous search/);
+  assert.equal(duplicate.searches,1);
+  assert.equal(cli.calls.length,1);
   const call=cli.calls[0];
   const input=JSON.parse(call.input.split('\n\n').at(-1));
   assert.equal(input.build.rotation,b.rotation);
@@ -427,33 +427,26 @@ test('other check retains only the answer and its sources on the same setup',asy
   assert.equal((await check('techniques')).summaries,undefined);
 });
 
-test('one follow-up can replace a duplicate and counts both searches without mixing citations',async t=>{
+test('one request drops a repeat and retains an alternative with its own citation',async t=>{
   const cli=fakeCLI(t),b=structuredClone(fixture),counts=[];
   b.rotation='Perforate then Rending Dash';
   b.character.fields.skills='Perforate\nRending Dash';
-  Object.assign(cli.result,{alreadyUsed:true,skippedSteps:['Perforate','Rending Dash'],
-    ideas:[],answerIds:[0],verdict:'no-match'});
-  cli.onCall=n=>{
-    if(n!==2)return;
-    cli.result.sources[1].status='demonstration';
-    Object.assign(cli.result,{alreadyUsed:false,skippedSteps:[],answer:'Try a different support.',
-      answerIds:[1],verdict:'techniques-found',ideas:[{...sample.ideas[0],origin:'player',
-        title:'Change support',sourceIds:[1],steps:['Perforate'],addition:'New Support',
-        difference:'Missing support',rule:'Supported attack',applicability:'now',
-        change:'Link New Support to Perforate.'}]});
-  };
+  cli.result.sources[1].status='demonstration';
+  const idea={...sample.ideas[0],origin:'player',sourceIds:[1],difference:'Missing support',
+    rule:'Supported attack',applicability:'now'};
+  Object.assign(cli.result,{alreadyUsed:true,skippedSteps:['Perforate','Rending Dash'],answerIds:[0],
+    verdict:'techniques-found',ideas:[
+      {...idea,steps:['Perforate','Rending Dash'],addition:'',change:'Use Perforate then Rending Dash.'},
+      {...idea,title:'Change support',steps:['Perforate'],addition:'New Support',change:'Link New Support to Perforate.'}
+    ]});
   const report=await exploreNews(b,undefined,graph,p=>counts.push(p.count),undefined,'techniques');
-  assert.deepEqual(counts,[1,2]);
-  assert.equal(report.searches,2);
-  assert.equal(report.answer,'Try a different support.');
+  assert.deepEqual(counts,[1]);
+  assert.equal(report.searches,1);
   assert.deepEqual(report.answerIds,[1]);
+  assert.equal(report.ideas.length,1);
   assert.equal(report.ideas[0].addition,'New Support');
   assert.equal(report.reason,undefined);
-  assert.equal(JSON.parse(cli.calls[1].input.split('\n\n').at(-1)).excluded.reason,'rotation');
-  cli.result.ideas=[];
-  cli.result.verdict='no-match';
-  await exploreNews(b,undefined,graph,undefined,undefined,'techniques');
-  assert.equal(cli.calls.length,3);
+  assert.equal(cli.calls.length,1);
 });
 
 test('future techniques survive restart and are reconsidered only with qualifying setup and fresh evidence',async t=>{
@@ -551,12 +544,12 @@ test('technique checks leave patch tracking and its next revision intact without
   assert.equal(impact.audit.fingerprints.prior,'saved');
 });
 
-test('disabling follow-up stops after one request even for a repeat',async t=>{
+test('a repeat without alternatives does not trigger a second request',async t=>{
   const cli=fakeCLI(t),b=structuredClone(fixture);
   b.rotation='Perforate then Rending Dash';
   b.character.fields.skills='Perforate\nRending Dash';
   Object.assign(cli.result,{alreadyUsed:true,skippedSteps:['Perforate','Rending Dash'],
     ideas:[],answerIds:[0],verdict:'no-match'});
-  await exploreNews(b,undefined,graph,undefined,undefined,'techniques',{followUp:false});
+  await exploreNews(b,undefined,graph,undefined,undefined,'techniques');
   assert.equal(cli.calls.length,1);
 });

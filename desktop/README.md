@@ -84,6 +84,8 @@ The pre-release Windows job verifies a per-user upgrade, removal of obsolete fil
 
 ## Research and PoB2
 
+Each guided action uses one CLI session. Validate candidate sources before dispatching up to three individual trials plus any passive comparison. The ranking module compares each trial against its own baseline and keeps unsupported results out of the ranking. Changing the per-build priority reuses saved results. New active gems run in an isolated socket group to measure mana cost. Trigger timing and boss effects need an in-game check.
+
 The server prepares a local baseline for character checks. `lib/recommendations.mjs` projects numeric stats and saved group names into the guided request and validates the proposed simulation. Only the internal caller can supply a verified passive target or typed support or modifier. The public comparison route accepts the manual controls only. Model output cannot select a file or supply Lua code. The result is saved with the report after the local checks finish.
 
 ## Local PoB2 calculations

@@ -23,7 +23,7 @@ test('research gets measured stats, never a source path or runnable command',asy
   const next=withSimulation(job,guide);
   assert.equal(JSON.parse(next.prompt).pob.stats.Life,500);
   assert.doesNotMatch(next.prompt,/PRIVATE/);
-  assert.equal(next.schema.properties.simulation.additionalProperties,false);
+  assert.equal(next.schema.properties.candidates.items.properties.simulation.additionalProperties,false);
   assert.deepEqual(job.schema.required,[]);
   assert.equal(withSimulation(job),job);
 });
@@ -79,4 +79,27 @@ test('a future swap measures a named replacement without claiming the support is
   assert.match(proof.note,/still need New/);
   const incomplete=await verify({ideas:[{...idea,change:'Try New on Attack.'}]},'techniques');
   assert.equal(incomplete.tests.length,0);
+});
+
+test('a named active skill is checked for cost without simulating a boss rotation',async()=>{
+  const {verify}=await start(async(...args)=>{
+    const value=await mock(...args);
+    if(args[3]?.active){
+      assert.deepEqual(args[3].active,{name:'New',level:7});
+      value.activeCost=35;
+    }
+    return value;
+  });
+  const idea={applicability:'now',change:'Acquire level 7 New on a free slot.',steps:['New'],addition:'New'};
+  const p=await verify({ideas:[idea]},'techniques');
+  assert.match(p.tests[0].reason,/35 mana/);
+  assert.equal(p.tests[0].rank,undefined);
+});
+test('future support uses its own name even when another idea comes first',async()=>{
+  const {verify}=await start();
+  const lead={applicability:'now',change:'Try timing.',addition:'Different'};
+  const other={applicability:'later',change:'Replace Old with New on level 3 Attack.',steps:['Attack'],addition:'New',requiredSkills:['New']};
+  const p=await verify({ideas:[lead,other]},'techniques');
+  assert.equal(p.tests[0].label,'Attack · Old → New');
+  assert.doesNotMatch(p.note||'',/Different/);
 });
