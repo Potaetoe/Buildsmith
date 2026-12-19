@@ -9,7 +9,7 @@ import {treeMap,treeAsset} from './lib/tree-map.mjs';
 import {planData,validatedPlan} from './lib/upgrades.mjs';
 import {makePlanner,readPlannerIds} from './lib/planner.mjs';
 import {createRoster,defaultInstall} from './lib/roster.mjs';
-import {detectAgents,codexStatus} from './lib/agent.mjs';
+import {codexStatus} from './lib/agent.mjs';
 import {filterOptions,generateFilter} from './lib/filter.mjs';
 import {desktopUpdates} from './lib/desktop-updates.mjs';
 
@@ -93,7 +93,6 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(req.method==='GET' && path==='/api/state')return send(200,db.read());
       if(req.method==='GET' && path==='/api/news-progress')return send(200,newsProgress??{count:0,channels:[]});
       if(req.method==='GET' && path==='/api/codex-status')return send(200,await codexStatus());
-      if(req.method==='GET' && path==='/api/agents')return send(200,await detectAgents({codexOnly:true}));
       if(req.method!=='POST' || !['/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters','/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner'].includes(path))return send(404,{error:'Unknown endpoint.'});
       if(req.headers.origin!==origin || req.headers['content-type']!=='application/json')return send(403,{error:'Use the Buildsmith window.'});
       const chunks=[];let size=0;
@@ -154,9 +153,9 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         return send(200,{...filter,options:filterOptions,canInstall:canInstall(gameFolder,'filter'),
           ...(data.autoInstall===true?{placement:placement(gameFolder,'filter',filter)}:{})});
       }
-      const asking=data.op==='news'||data.op==='research'||(data.op==='ask' && data.provider!=='commands');
-      if(asking && busy) return send(409,{error:'A model request is already in progress.'});
-      if(asking) busy=true;
+      const researching=data.op==='news'||data.op==='research';
+      if(researching && busy) return send(409,{error:'A build check is already in progress.'});
+      if(researching) busy=true;
       try {
         const context={};
         if(data.op==='news'){
@@ -164,12 +163,12 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
           context.indexRequest=fetch;
         }
         const editPicks=['applyTreePicks','undoTreePicks','applyIdea'].includes(data.op);
-        if(editPicks||data.op==='news'||(asking&&isCharacterReview(data))){
+        if(editPicks||data.op==='news'||(researching&&isCharacterReview(data))){
           const b=db.read().builds.find(b=>b.id===data.id&&!b.archived);
           context.checkSave=()=>roster.checkSave(b?.character);
           await context.checkSave();
           context.keepDraft=data.keepDraft===true;
-          if(b?.character&&data.op!=='ask'){
+          if(b?.character){
             try{context.graph=await treeMap(b,pobInstall)}
             catch(error){if(editPicks)throw error}
           }
@@ -180,7 +179,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         const writeFiles=!context.keepDraft&&['applied','undone','unchanged'].includes(result.planUpdate?.status);
         return send(200,writeFiles?await exportSaved(result,context.graph,data.settings):result);
       }
-      finally {if(asking){busy=false;newsProgress=undefined}}
+      finally {if(researching){busy=false;newsProgress=undefined}}
     }catch(e) {
       if(!res.headersSent && !ctrl.signal.aborted)send(e.status||400,{error:e.code && /^E[A-Z]+$/.test(e.code)?'Could not complete the operation. Check folder permissions and free space.':e.message});
     }

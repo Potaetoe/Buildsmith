@@ -13,9 +13,9 @@ Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from 
 
 - **Check my build** compares changes to the game with your imported skills, equipment, passives and goal. Look for the short answer and supporting links. When available, **Last PoB2 refresh** shows fields changed by a local import separately from patch effects. “No impact confirmed” applies only to the evidence found.
 - **Find a technique** looks for something other players do differently. Compare the proposed interaction, PoE2 rule, prerequisites, tradeoff and repeatable test with your setup. Verify requirements in PoB2 and the game. Future options cannot add passive points through this check.
-- **Ask** opens chat for individual questions. Use **Ask about this idea** to prepare a specific follow-up. The chat panel starts closed.
+- **Compare with my build** shows what would change, the requirements and how to test the idea.
 
-Each check starts one live Codex request with gameplay details, your goal and available plan changes. **Game news** displays the latest successful result. Expand the other check’s dated answer to compare results on the same setup without another search. Save ideas you want to keep before starting another check. You can stop a search while it runs.
+Each check starts one live Codex request with gameplay details, your goal and available plan changes. **Build ideas** displays the latest successful result. Expand the other check’s dated answer to compare results on the same setup without another search. Save ideas you want to keep before starting another check. You can stop a search while it runs.
 
 ## Install and update
 
@@ -29,7 +29,7 @@ The checksum detects an incomplete or altered download. The installer does not c
 
 **Check Codex** in the library checks the CLI installation, account status and capabilities without a model call. **Review & update plan** starts one live Codex request. It asks for current player examples, ranked upgrades, a practical test and up to three adjacent passive choices. The report shows the sources and search count. A failed search preserves the previous report.
 
-Buildsmith checks the suggested IDs against the installed PoB2 tree. Compatible additions are merged into your saved plan without refunding points or changing your imported character. The summary explains what was added, skipped or left unchanged. Unsaved tree edits and conflicting plans are protected. **Apply to plan** can reuse eligible suggestions from a previous live review without a new search. **Undo Codex changes** restores the previous allocation while that review still matches the plan. Earlier exports remain on disk.
+Buildsmith checks the suggested IDs against the installed PoB2 tree. Compatible additions are merged into your saved plan without refunding points or changing your imported character. The summary explains what was added, skipped or left unchanged. Unsaved tree edits and conflicting plans are protected. **Apply to plan** can reuse eligible suggestions from a previous live review without a new search. **Undo plan changes** restores the previous allocation while that review still matches the plan. Earlier exports remain on disk.
 
 Choose **Find player builds** for advice without changing your passive plan. A dated campaign guide is distinguished from a live CLI result.
 
@@ -78,11 +78,11 @@ The app uses PoB2’s existing GGG import. Only authorize inside PoB2. Buildsmit
 
 ## Explore game news
 
-Choose **Game news → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
+Choose **Build ideas → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
 
 Start with the ideas. Compare the requirements, tradeoffs and test against your character. Expand supporting sources to distinguish releases and announcements from player demonstrations, discoveries and theories. AI experiments are proposals. A matching URL confirms that a link appeared in the search record. Check the page itself for the claim and staff attribution.
 
-**Save idea to notes** includes citations. **Ask about this idea** prepares a follow-up. **Create experimental copy** keeps the current snapshot, plan and report in a separate build disconnected from sync. For compatible passive suggestions, **Apply to plan** validates the saved choices against the matching PoB2 tree and regenerates both game files. **Undo Codex changes** restores the previous plan and regenerates files. You still choose equipment and skills yourself.
+**Save idea to notes** includes citations. **Create experimental copy** keeps the current snapshot, plan and report in a separate build disconnected from sync. For compatible passive suggestions, **Apply to plan** validates the saved choices against the matching PoB2 tree and regenerates both game files. **Undo plan changes** restores the previous plan and regenerates files. You still choose equipment and skills yourself.
 
 Open **Patch checklist and corrections** to compare a fresh search with the [GGG forum sorted by newest](https://pathofexile2.com/community/patch-notes/new). Use a JavaScript-enabled browser to read the originals. The December 19, 2026 checklist covers all 20 Conquerors of Wraeclast patch threads visible from the launch notes through 1.0.0c Hotfix 5. It includes short topic labels and links to both sides of checked corrections. Codex interpretations are labeled separately.
 
@@ -96,11 +96,7 @@ Community reports can identify useful techniques and possible patch effects. The
 
 Choose a character and click **Find player builds**. No guide link, export, search query or player name is required. Buildsmith uses the signed-in Codex CLI with live web search. It asks for recent player setups, leveling advice, useful interactions, patch conflicts and requirements. It keeps different games and versions separate. Each run is started by you. There is no background polling.
 
-For a targeted question, leave **Web search** on and type a goal in chat. For example,
-
-> Find players using bleed Perforate until Eviscerate. Compare how they keep Frenzy charges on bosses without adds. Keep my current weapon sets and propose one change for Act 2.
-
-**Research** groups findings by what to try now, what to save for later and mechanics to check. Open a source link to check the original. **Save tip to notes** proposes an attributed note. A new search updates matching links and retains other saved sources. A warning appears when the active character has changed since the last report.
+**Player builds** groups findings by what to try now, what to save for later and mechanics to check. Open a source link to check the original. **Save tip to notes** proposes an attributed note. A new search updates matching links and retains other saved sources. A warning appears when the active character has changed since the last report.
 
 **Review starter changes** shows the included suggestion without a new model call. Select the fields you want and choose **Apply selected**. **History** can restore a previous version. **Duplicate build** gives you a separate copy to experiment with.
 
@@ -119,9 +115,9 @@ Use **Download .filter** for a manual copy. If PoE2 reports a parsing error, ret
 
 ## Codex setup and privacy
 
-Use a current signed-in Codex CLI. If needed, follow [OpenAI’s CLI setup instructions](https://developers.openai.com/codex/cli/) and run `codex login` in PowerShell. Check `codex login status` under the same Windows account. Fresh searches use your Codex allowance. The CLI receives the build fields, your request, recent conversation and optional selected source excerpts. Search terms may be sent to search providers. Keep personal or confidential information out of these fields.
+Use a current signed-in Codex CLI. If needed, follow [OpenAI’s CLI setup instructions](https://developers.openai.com/codex/cli/) and run `codex login` in PowerShell. Check `codex login status` under the same Windows account. Fresh searches use your Codex allowance. Buildsmith supplies a fixed task and relevant build data such as skills, gear, goals and passives. Previous conversations are excluded. Search terms may be sent to search providers. Keep personal or confidential information out of these fields.
 
-The **Web search** switch in Chat settings controls chat only. Turning it off uses Codex with saved context. Dedicated reviews, player searches and news always use live web search. The optional **Draft & review** mode then makes two calls to the same model. That review is a second pass, not a game simulation. Manually copying labeled source fields, saving tips, reviewing existing reports and generating filters work without a model.
+Guided checks use live web search. Manually copying labeled source fields, saving tips, reviewing existing reports and generating filters work without a model.
 
 The web runner requires a completed search event from Codex. When the CLI supplies returned URLs, source links are matched to them. If the CLI omits the URL list, the report flags that limitation. Open links to check the supporting facts. A failed or cancelled search preserves the last successful report. If Windows blocks the CLI, open Buildsmith.exe under your usual signed-in account and check that the CLI can start there.
 
@@ -129,13 +125,13 @@ The web runner requires a completed search event from Codex. When the CLI suppli
 
 All seven sections use one navigation order, shared headings, action styles, keyboard focus, spacing and status colors. Define theme values once in `public/style.css` and reuse them in the tree canvas. Keep the same name for an action in every view. Cover additions in `test/design.test.mjs`.
 
-Lay out panels by available space. Library and Ask become drawers as the window narrows. Controls wrap, short windows scroll and the tree resizes with its panel and display scale. Test narrow, wide, tall and short windows at multiple scale factors. See [Fluent design tokens](https://fluent2.microsoft.design/design-tokens), [Windows responsive design](https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design) and [consistent navigation](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation).
+Lay out panels by available space. The library becomes a drawer as the window narrows. Controls wrap, short windows scroll and the tree resizes with its panel and display scale. Test narrow, wide, tall and short windows at multiple scale factors. See [Fluent design tokens](https://fluent2.microsoft.design/design-tokens), [Windows responsive design](https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design) and [consistent navigation](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation).
 
 ## Data and backups
 
-Buildsmith stores your library in `%LOCALAPPDATA%\Buildsmith\PoE2\builds.json` and keeps the previous write in `builds.json.bak`. Copy the folder while the application is closed to keep all history and chat. To move an older PoE2 plan, use **Export → Buildsmith backup** in the old version and **Import backup** here. A single-build backup contains the plan and source text. A full folder backup preserves the sync link and chat history.
+Buildsmith stores your library in `%LOCALAPPDATA%\Buildsmith\PoE2\builds.json` and keeps the previous write in `builds.json.bak`. Copy the folder while the application is closed to keep all history. To move an older PoE2 plan, use **Export → Buildsmith backup** in the old version and **Import backup** here. A single-build backup contains the plan and source text. A full folder backup preserves the sync link and any legacy conversation history.
 
-The library limit is 32 MiB with up to 80 sources, 60 revisions and 30 chat exchanges per build. Character XML and decompressed PoB2 exports are capped at 4 MiB. The [developer instructions](https://github.com/Potaetoe/Buildsmith/blob/main/desktop/README.md) cover the automated tests, packaging and release process.
+The library limit is 32 MiB with up to 80 sources, 60 revisions and 60 recent activity entries per build. Character XML and decompressed PoB2 exports are capped at 4 MiB. The [developer instructions](https://github.com/Potaetoe/Buildsmith/blob/main/desktop/README.md) cover the automated tests, packaging and release process.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 

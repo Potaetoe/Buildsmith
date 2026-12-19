@@ -273,7 +273,7 @@ test('sync follows only linked XML saves after restart and protects pending edit
   assert.equal(await readFile(app.file, 'utf8'), xml(35).replace('+16 to Strength', '+23 to Strength'));
 });
 
-test('both Codex review modes use the snapshot and goal without identity, notes, edits, or unrelated context', async t => {
+test('guided Codex reviews use the snapshot and goal without identity, notes, edits, or unrelated context', async t => {
   const app = await open(t);
   await app.put(app.cache, response());
   await app.roster('sync');
@@ -285,17 +285,15 @@ test('both Codex review modes use the snapshot and goal without identity, notes,
   const profile = app.build(id);
   const context = { ...profile, messages: [{ role: 'user', content: 'PrivateChat' }],
     sources: [{ id: 'one', title: 'PrivateGuide', text: 'PrivateReference' }] };
-  for (const op of ['ask', 'research']) {
-    const input = reviewInput(context, { op, characterReview: true, sourceIds: ['one'], request: 'PrivateQuestion' });
-    checkPrivate(input, app.home);
-    assert.doesNotMatch(JSON.stringify(input), /FixtureBlade|Private|CustomFutureWeapon|PlannedSkill/);
-    assert.equal(input.build.level, '35');
-    assert.equal(input.build.goal, 'Eviscerate');
-    assert.match(input.build.gear, /\+19 to Strength/);
-    assert.match(input.build.skills, /Perforate.*Gouge/);
-    assert.deepEqual(input.history, []);
-    assert.deepEqual(input.sources, []);
-  }
+  const input = reviewInput(context, { characterReview: true, sourceIds: ['one'], request: 'PrivateQuestion' });
+  checkPrivate(input, app.home);
+  assert.doesNotMatch(JSON.stringify(input), /FixtureBlade|Private|CustomFutureWeapon|PlannedSkill/);
+  assert.equal(input.build.level, '35');
+  assert.equal(input.build.goal, 'Eviscerate');
+  assert.match(input.build.gear, /\+19 to Strength/);
+  assert.match(input.build.skills, /Perforate.*Gouge/);
+  assert.equal(input.history, undefined);
+  assert.equal(input.sources, undefined);
 });
 
 test('desktop access requires a one-use launch ticket, session cookie and a separate API token', async t => {

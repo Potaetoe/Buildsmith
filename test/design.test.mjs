@@ -11,14 +11,14 @@ const components=styles.replace(tokens,'')+'\n'+read('tree.css');
 test('guided checks work without chat and lead with the answer and evidence',async()=>{
   const calls=[];
   const ui=runInNewContext(read('app.js')+`
-    main=chat=render=()=>{};
+    main=render=()=>{};
     act=async(op,data)=>calls.push({op,...data});
-    ({newsView,overview,action,assistantOpen})`,{
+    ({newsView,overview,action})`,{
     URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     setInterval(){},clearInterval(){},document:{querySelector:()=>({value:'Draft',scrollIntoView(){}}),addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });
-  assert.equal(ui.assistantOpen,false);
+  assert.doesNotMatch(read('index.html')+read('app.js')+styles,/toggle-agent|discuss-idea|chat-settings|#request\b|#agent\b|#ask\b|\bchat\b|['"]ask['"]/i);
   const b={game:'Path of Exile 2',rotation:'',news:{
     date:'2026-01-01',mode:'impact',verdict:'reported',answer:'Check <this>',answerIds:[0],
     sources:[{title:'A player test',status:'discovery',link:'https://example.org/test'}],
@@ -37,6 +37,37 @@ test('guided checks work without chat and lead with the answer and evidence',asy
   assert.deepEqual(calls.map(c=>[c.op,c.mode,c.confirmCloud]),['impact','techniques','overview'].map(m=>['news',m,true]));
 });
 
+test('source changes open directly and guided reviews never submit a draft or conversation',async()=>{
+  const calls=[],modal={showModal(){}};
+  const ui=runInNewContext(read('app.js')+`
+    main=render=()=>{};
+    active='one';
+    state={builds:[{id:active,character:{},skills:'Cleave',messages:[
+      {role:'user',content:'Old private conversation'},
+      {id:'tip',status:'pending',content:'Review',checks:['Check <gear>'],changes:{skills:'Slam'}}
+    ]}]};
+    act=async(op,data)=>calls.push({op,...data});
+    ({action,reviewFields,build})`,{
+    calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    clearInterval(){},document:{querySelector:s=>s==='#modal'?modal:{scrollIntoView(){}},addEventListener(){}},
+    matchMedia:()=>({matches:false,addEventListener(){}})
+  });
+  await ui.action('copy','saved-source');
+  assert.match(modal.innerHTML,/Check &lt;gear&gt;.*<del>Cleave<\/del><ins>Slam<\/ins>/s);
+  assert.match(modal.innerHTML,/Apply selected/);
+  assert.doesNotMatch(modal.innerHTML,/Old private conversation/);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.shift())),{op:'sourceAction',kind:'copy',sourceIds:['saved-source']});
+  const b=ui.build();
+  b.messages.at(-1).research=true;
+  assert.match(ui.reviewFields(b,{answer:'Review'}),/Review suggested changes/);
+  assert.equal(ui.reviewFields(b,{answer:'Different report'}),'');
+  await ui.action('research');
+  await ui.action('review-character');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[false,true].map(characterReview=>({
+    op:'research',confirmCloud:true,characterReview,keepDraft:false,settings:{goal:true}
+  })));
+});
+
 test('news renders source provenance, comparisons and safe plan actions for the matching snapshot',()=>{
   // Keep startup suspended on its first request while rendering the actual tab.
   const render=runInNewContext(read('app.js')+'\nnewsView',{
@@ -51,7 +82,7 @@ test('news renders source provenance, comparisons and safe plan actions for the 
   }};
   const html=render(b);
   for(const text of ['AI experiment','low confidence','Player demonstration','Previously reviewed',
-    'Incomplete coverage','Existing skill','Example #5','apply-idea','experiment','save-idea','discuss-idea',
+    'Incomplete coverage','Existing skill','Example #5','apply-idea','experiment','save-idea','Compare with my build',
     '&lt;swap&gt;','&lt;img&gt;','href="https://example.org/test"'])assert.ok(html.includes(text),text);
   assert.doesNotMatch(html,/<img>|<swap>/);
   b.news.audit={forum:'https://pathofexile2.com/community/patch-notes/new',discovery:'javascript:alert(1)',

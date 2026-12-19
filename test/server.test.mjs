@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
-import fs from 'node:fs';
-import { PassThrough } from 'node:stream';
-import { EventEmitter } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -79,9 +76,9 @@ test('preview, compare, apply selected fields, reopen and undo without losing th
   await app.act('source', { source: { ...source, fields: { level: '9999' } } });
   assert.deepEqual(app.build.sources[0].fields, preview.fields);
   const sourceIds = [app.build.sources[0].id];
-  await app.act('ask', { provider: 'commands', request: 'Compare', sourceIds });
+  await app.act('sourceAction', { kind: 'compare', sourceIds });
   assert.equal(app.build.messages.at(-1).status, 'answer');
-  await app.act('ask', { provider: 'commands', request: 'Copy', sourceIds });
+  await app.act('sourceAction', { kind: 'copy', sourceIds });
   const proposal = app.build.messages.at(-1);
   assert.equal(proposal.provider, 'commands');
   assert.equal(proposal.status, 'pending');
@@ -110,8 +107,9 @@ test('preview, compare, apply selected fields, reopen and undo without losing th
 
 test('stale windows, outdated proposals, removed sources and archived builds reject changes', async t => {
   const app = await open(t);
+  await app.act('source', { source: { title: 'Other build', text: 'Level: 25' } });
   const version = app.state.version;
-  await app.act('ask', { provider: 'commands', request: 'Set level to 25' });
+  await app.act('sourceAction', { kind: 'copy', sourceIds:[app.build.sources[0].id] });
   const messageId = app.build.messages.at(-1).id;
   await app.act('edit', { version, build: { level: '23' } }, 409);
   await app.act('edit', { build: { level: '24' } });
@@ -119,7 +117,7 @@ test('stale windows, outdated proposals, removed sources and archived builds rej
   await app.act('apply', { messageId, fields: ['level'] }, 400);
   await app.act('source', { source: { title: 'Test tip', text: 'Try another weapon.' } });
   const sourceId = app.build.sources[0].id;
-  await app.act('ask', { provider: 'commands', request: 'Save this trick', sourceIds: [sourceId] });
+  await app.act('sourceAction', { kind: 'tip', sourceIds: [sourceId] });
   assert.equal(app.build.messages.at(-1).status, 'pending');
   await app.act('removeSource', { sourceId });
   assert.equal(app.build.messages.at(-1).status, 'outdated');
@@ -142,7 +140,7 @@ test('new, duplicate, import and PoB source forks retain game and build boundari
   await app.act('new', { build: { name: 'Classic fixture', game: 'World of Warcraft Classic', className: 'Mage' } });
   await app.act('source', { source }, 400);
   await app.act('edit', { build: { game: initial.game } }, 400);
-  await app.act('ask', { provider: 'commands', request: 'Copy', sourceIds: [fork.sources[0].id] }, 400);
+  await app.act('sourceAction', { kind: 'copy', sourceIds: [fork.sources[0].id] }, 400);
   const note = { title: 'Notes', text: 'Level: 50\nSkills: Frostbolt' };
   await app.act('source', { source: note });
   const classic = app.build;
@@ -170,48 +168,20 @@ test('require same-origin requests, a session token and explicit cloud consent',
   await app.request('/api/action', payload, { origin: 'https://other.invalid' }, 403);
   await app.request('/api/action', payload, { 'content-type': 'text/plain' }, 403);
   await app.request('/data/builds.json', undefined, {}, 404);
-  const result = await app.act('ask', { provider: 'codex', request: 'Summarize my build' }, 400);
-  assert.match(result.error, /confirm/i);
-  const review = await app.act('ask', { provider: 'codex', confirmCloud: true, review: true, request: 'Make a plan' }, 400);
-  assert.match(review.error, /both/i);
-  await app.act('ask', { provider: 'unrecognized', request: 'Summarize my build' }, 400);
-  await app.act('source', { source: { title: 'Invalid', link: 'javascript:void(0)', text: 'Note' } }, 400);
-  await app.act('ask', { provider: 'commands', request: 'Summarize my build' });
-  assert.equal(app.build.messages.at(-1).provider, 'commands');
-  assert.equal(spawn.mock.callCount(), 0);
-});
-
-test('two selected player tips inform a reviewed draft, with no changes until approval',async t=>{
-  const app=await open(t);
-  for(const [title,text] of [['Private','Do not forward this.'],['Player A','Use the same boss.'],['Player B','Notes: Log the run time.']]){
-    await app.act('source',{source:{title,text}});
+  for (const provider of ['commands','codex','ollama']) {
+    await app.act('ask', { provider, confirmCloud:true, request:'Make a plan' }, 400);
   }
-  const original=app.build.notes;
-  const prompts=[];
-  const realStat=fs.statSync;
-  t.mock.method(fs,'statSync',(file,opts)=>/codex(\.exe)?$/i.test(String(file))?{isFile:()=>true}:realStat(file,opts));
-  t.mock.method(childProcess,'spawn',()=>{
-    const c=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()});
-    let data='';
-    c.stdin.setEncoding('utf8').on('data',part=>data+=part).on('end',()=>{
-      prompts.push(JSON.parse(data.split('\n\n').at(-1)));
-      const notes=prompts.length===1?'Draft':original+'\nTime two runs on the same boss.';
-      c.stdout.end(JSON.stringify({answer:'Record repeatable results.',checks:[],changes:{notes}}));
-      c.emit('close',0);
-    });
-    return c;
-  });
-  await app.act('ask',{provider:'codex',confirmCloud:true,review:true,confirmReview:true,
-    sourceIds:app.build.sources.slice(0,2).map(s=>s.id),request:'Integrate both tips in my notes.'});
-  assert.equal(prompts.length,2);
-  assert.deepEqual(prompts[0].sources.map(s=>s.title),['Player B','Player A']);
-  assert.ok(!JSON.stringify(prompts).includes('Do not forward this.'));
-  assert.equal(prompts[1].draft.changes.notes,'Draft');
-  assert.equal(app.build.notes,original);
-  const suggestion=app.build.messages.at(-1);
-  assert.equal(suggestion.review,true);
-  assert.equal(suggestion.status,'pending');
-  await app.act('apply',{messageId:suggestion.id,fields:['notes']});
-  assert.equal(app.build.notes,original+'\nTime two runs on the same boss.');
-  assert.deepEqual(app.build.history[0].sourceNames,['Player B','Player A']);
+  for (const op of ['research','news']) {
+    assert.match((await app.act(op, {}, 400)).error, /confirm/i);
+    for (const field of ['request','prompt','history','sourceIds','provider','model','review']) {
+      assert.match((await app.act(op, {confirmCloud:true,[field]:'custom'}, 400)).error, /guided/i);
+    }
+  }
+  await app.act('source', { source: { title: 'Invalid', link: 'javascript:void(0)', text: 'Note' } }, 400);
+  await app.act('source', { source: { title: 'Sample', text: 'Try an axe.' } });
+  const sourceIds=[app.build.sources[0].id];
+  await app.act('sourceAction',{kind:'tip',sourceIds:[]},400);
+  await app.act('sourceAction',{kind:'tip',sourceIds,request:'custom'},400);
+  await app.act('sourceAction',{kind:'Set level to 25',sourceIds},400);
+  assert.equal(spawn.mock.callCount(), 0);
 });

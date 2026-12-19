@@ -80,8 +80,8 @@ test('offline Codex CLI double · PoB2 sync → desktop API → real pipes → d
   const id=sync.id;
   const edited=await call('action',{op:'edit',id,version:sync.state.version,
     build:{skills:'PrivatePlanMarker',notes:'PrivateNotesMarker',goal:'Test Eviscerate'}});
-  const review={op:'research',id,version:edited.state.version,request:'Review my imported character.',
-    confirmCloud:true,characterReview:true,sourceIds:[]};
+  const review={op:'research',id,version:edited.state.version,
+    confirmCloud:true,characterReview:true};
   await call('action',{...review,confirmCloud:false},false);
   assert.equal(calls.length,0);
   const saved=(await call('action',review)).state;

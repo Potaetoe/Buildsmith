@@ -113,11 +113,12 @@ test('search starts with no pasted URLs, uses live web, deduplicates, and offers
   assert.ok(call.data.includes('Master at Arms'));
   assert.equal(call.data.includes('https://'),false);
   assert.equal(fs.existsSync(call.opts.cwd),false);
-  const request2={...request,version:2,request:'Check my plan.'};
+  const request2={...request,version:2};
   await db.act(request2);
   const updated=workspace(dir).read().builds[0];
   assert.deepEqual(updated.research.sourceIds,a.research.sourceIds);
-  assert.equal(updated.messages[1].status,'outdated');
+  assert.deepEqual(updated.messages.map(m=>m.status),['outdated','pending']);
+  assert.ok(updated.messages.every(m=>m.role==='assistant'));
   assert.equal(updated.sources.length,7);
 });
 async function reviewFixture(t,picks){
@@ -134,7 +135,7 @@ async function reviewFixture(t,picks){
   const calls=cli(t,events({...sample,treePicks:picks}));
   return {graph,snapshot,act,review,saved,calls,db};
 }
-test('review uses validated IDs only, survives a restart and retains undo through a repeated review and web chat',async t=>{
+test('review uses validated IDs only, survives a restart and retains undo through a repeated review and a plan check',async t=>{
   const {graph,snapshot,act,review,saved,calls}=await reviewFixture(t,[{id:14,reason:'Next passive',name:'Ignore this spoofed name'}]);
   const plan=validatedPlan(saved(),graph,[11,13]);
   plan.notes={13:'Manual note'};
@@ -159,7 +160,7 @@ test('review uses validated IDs only, survives a restart and retains undo throug
   assert.equal(repeat.planUpdate.status,'unchanged');
   assert.equal(repeat.planUpdate.canUndo,true);
   assert.deepEqual(saved().treeHistory,b.treeHistory);
-  await act('research',{}, {confirmCloud:true,request:'Find a guide.'});
+  await act('research',{}, {confirmCloud:true});
   assert.equal(saved().research.snapshot,undefined);
   assert.equal(saved().lastPlanReview.planUpdate.canUndo,true);
   assert.equal(saved().lastPlanReview.profile.notes,undefined);
@@ -256,7 +257,7 @@ test('unobserved URLs, unsafe links, unexpected fields and wrong-game results ar
   assert.ok(cited.checks.some(c=>c.includes('URL list')));
 });
 test('research payload leaves unrelated data and raw PoB or talent codes out of the model request',()=>{
-  const {prompt}=researchJob({build:{...captured.build,private:'not-shared'},sources:[{kind:'pob',fields:{skills:'Parry'},text:'not-shared'}]});
+  const {prompt}=researchJob({build:{...captured.build,private:'not-shared',notes:'not-shared'},request:'not-shared',history:[{role:'user',content:'not-shared'}],sources:[{kind:'pob',fields:{skills:'not-shared'},text:'not-shared'}]});
   assert.equal(prompt.includes('not-shared'),false);
   assert.equal(JSON.parse(prompt).build.level,'22');
 });

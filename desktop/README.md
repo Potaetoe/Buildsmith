@@ -2,7 +2,7 @@
 
 Open **Buildsmith** from Start after running the per-user MSI. The host uses a native Windows Forms window with Microsoft Edge WebView2. Its private Node.js process listens only on this PC, on a random port. Closing the window stops that process. Source links you click open in your default browser. Manual file downloads use a Windows Save As dialog.
 
-The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. For compact windows, open **Library** or **Ask** from the top bar. Press Escape to dismiss a drawer. The passive tree responds to the space in its panel.
+The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. For compact windows, open **Library** from the top bar. Press Escape to dismiss a drawer. The passive tree responds to the space in its panel.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ $test = Start-Process -FilePath .\Buildsmith.exe -ArgumentList '--smoke-test' -P
 $test.ExitCode
 ```
 
-Exit code 0 means WebView2 rendered the library, character area and agent panels in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
+Exit code 0 means WebView2 rendered the library, character area and both guided checks without a chat interface in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
 
 ## Package Windows x64
 
