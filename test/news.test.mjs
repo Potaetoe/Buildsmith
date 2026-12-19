@@ -534,3 +534,19 @@ test('older eligible techniques get a turn even with more than twelve saved lead
   assert.equal(futureContext(b)[0].title,'Idea 13');
   assert.equal(b.futureTechniques.length,14);
 });
+
+test('technique checks leave patch tracking and its next revision intact without fetching the index',async t=>{
+  const cli=fakeCLI(t),build=structuredClone(fixture);
+  Object.assign(cli.result,{verdict:'no-match',ideas:[],answerIds:[]});
+  const audit={fingerprints:{prior:'saved'},posts:[],checked:'2026-01-01'};
+  build.news.audit=structuredClone(audit);
+  let requests=0;
+  const request=async()=>{requests++;return new Response('')};
+  build.news=await exploreNews(build,undefined,graph,undefined,request,'techniques');
+  assert.equal(requests,0);
+  assert.deepEqual(build.news.audit,audit);
+  assert.doesNotMatch(cli.calls[0].input,/fingerprints|patchIndex/);
+  const impact=await exploreNews(build,undefined,graph,undefined,request,'impact');
+  assert.equal(requests,1);
+  assert.equal(impact.audit.fingerprints.prior,'saved');
+});

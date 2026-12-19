@@ -86,7 +86,7 @@ export function guidedChecks(b,busy=false){
    const c=checks[mode];
    return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${mode==='techniques'&&ready?'Ready to recheck · '+esc(ready.title):c.description}</p></div>`;
  }).join('')}${b.character?`<div>${reviewButton('solid full')}<p class="hint">Adds compatible passives and saves the PoE2 planner and loot filter.</p></div>`:`<div>${btn('research','Find player builds','search','solid full')}<p class="hint">Get advice for your goal.</p></div>`}</div>
- <p class="hint">Uses Codex web search with your setup, rotation, goal and relevant discoveries. ${b.character?'Only Improve my build updates your plan.':'Your plan stays unchanged.'}</p>
+ <p class="hint">These checks use your Codex allowance and send your setup, rotation, goal and relevant discoveries to Codex. ${b.character?'Only Improve my build updates your plan.':'Your plan stays unchanged.'}</p>
  </section>`;
 }
 
@@ -127,7 +127,7 @@ function newsView(b,{busy,requestMode,newsMode='overview',lastMode,lastError,fil
  <details><summary>Evidence and checks</summary>
  ${r.mode==='impact'?importComparison(b):''}
  ${!stale?Object.values(r.summaries||{}).map(s=>`<details><summary>${esc(checks[s.mode].label)} · ${esc(date(s.date))}</summary>${newsAnswer(s)}</details>`).join(''):''}
- ${patchCoverage(r.audit)}
+ ${r.mode==='techniques'?'':patchCoverage(r.audit)}
  ${r.coverage?`<details><summary>Research coverage and gaps</summary><p class="hint">${esc(r.coverage)}</p></details>`:''}
  ${r.checks?.length?`<details><summary>What to verify (${r.checks.length})</summary><ul class="lines">${r.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>`:''}
  ${r.ideas.length?btn('experiment','Create experimental copy','copy'):''}</details></section>

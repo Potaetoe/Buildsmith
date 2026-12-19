@@ -363,3 +363,20 @@ test('a newer copy of one XML does not suppress updates to an older linked build
   assert.equal(app.build(old.id).level,'32');
   assert.equal(app.build(recent.id).level,'32');
 });
+
+test('missing linked saves are skipped together and can be found again after restart',async t=>{
+  const app=await open(t);
+  const other=join(app.saves,'Other.xml');
+  await app.put(app.file,xml(24));
+  await app.put(other,xml(30));
+  for(const {key} of await app.list())await app.save(await app.preview(key),app.state.builds[0].id);
+  await rm(app.file);
+  await rm(other);
+  await app.restart();
+  assert.equal((await app.roster('sync')).skipped,2);
+  await app.put(app.file,xml(25));
+  await app.put(other,xml(31));
+  const result=await app.roster('sync');
+  assert.equal(result.updated,2);
+  assert.deepEqual(result.state.builds.filter(b=>b.character).map(b=>b.level).sort(),['25','31']);
+});

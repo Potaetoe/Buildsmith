@@ -2,7 +2,7 @@ import {esc,fields,icon,btn,date,rows} from './views.js';
 import {staleReport} from './reports.js';
 
 const characterSource=c=>c.fromGame?'GGG via PoB2':c.source==='file'?'PoB2 export':'PoB2 save';
-const reviewNotice=()=>`Codex searches with your imported setup, rotation, previous discoveries and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
+const reviewNotice=()=>`Updating your plan uses your Codex allowance. Codex searches with your imported setup, rotation, previous discoveries and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
 function characterCounts(c){
  return `<div class="character-counts">${[['equipment','Equipped'],['skills','Skill groups'],['passives','Passives']].map(([key,name])=>
   `<span><b>${esc(c.counts[key]??'—')}</b> ${name}</span>`).join('')}</div>`;

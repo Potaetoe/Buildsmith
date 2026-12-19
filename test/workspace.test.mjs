@@ -91,3 +91,19 @@ test('cancellation leaves the previous library and backup untouched', async t =>
   assert.deepEqual(readFileSync(file), before);
   assert.deepEqual(readdirSync(dir), ['builds.json']);
 });
+
+test('polling uses immutable sync metadata and only advances after a committed change',async t=>{
+  const {db,edit,dir}=fixture(t);
+  const start=db.syncState();
+  assert.equal(start,db.syncState());
+  assert.equal(start.builds[0].history,undefined);
+  assert.throws(()=>{start.builds[0].archived=true},TypeError);
+  assert.throws(()=>start.builds.pop(),TypeError);
+  const ctrl=new AbortController();
+  ctrl.abort();
+  await assert.rejects(edit('Cancelled',ctrl.signal));
+  assert.equal(db.syncState(),start);
+  await edit('New goal');
+  assert.equal(db.syncState().version,start.version+1);
+  assert.deepEqual(workspace(dir,{seed:false}).syncState(),db.syncState());
+});
