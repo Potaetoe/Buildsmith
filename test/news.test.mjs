@@ -6,6 +6,7 @@ import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {futureContext,rememberFuture} from '../lib/future-techniques.mjs';
 import {exploreNews} from '../lib/news.mjs';
 import {reportFrom} from '../lib/news-report.mjs';
 import {newsJob,newsProfile} from '../lib/news-job.mjs';
@@ -453,4 +454,83 @@ test('one follow-up can replace a duplicate and counts both searches without mix
   cli.result.verdict='no-match';
   await exploreNews(b,undefined,graph,undefined,undefined,'techniques');
   assert.equal(cli.calls.length,3);
+});
+
+test('future techniques survive restart and are reconsidered only with qualifying setup and fresh evidence',async t=>{
+  const dir=fs.mkdtempSync(join(tmpdir(),'buildsmith-future-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const cli=fakeCLI(t);
+  let db=workspace(dir,{seed:false});
+  const id=db.read().builds[0].id;
+  const act=async (op,data={})=>(await db.act({id,version:db.read().version,op,...data})).state.builds[0];
+  const check=()=>act('news',{mode:'techniques',confirmCloud:true});
+  const idea={...sample.ideas[0],origin:'player',sourceIds:[1],steps:['Eviscerate','Rending Dash'],
+    addition:'',difference:'Requires Eviscerate',rule:'Guide uses this sequence',applicability:'later',
+    title:'Delayed dash',change:'Eviscerate then Rending Dash',minLevel:40,requiredSkills:['Eviscerate'],
+    requiredGear:['Test Sword'],passiveIds:[0],revisit:-1};
+  Object.assign(cli.result,{ideas:[idea],answerIds:[1],verdict:'techniques-found'});
+  cli.result.sources[1].status='demonstration';
+  const initial=await check();
+  assert.equal(initial.news.verdict,'future');
+  assert.deepEqual(initial.news.ideas[0].passiveIds,[]);
+  assert.deepEqual(initial.futureTechniques[0].missing,['Level 40','Eviscerate','Test Sword']);
+  assert.equal(initial.futureTechniques[0].passiveIds,undefined);
+  db=workspace(dir,{seed:false});
+  assert.deepEqual(db.read().builds[0].futureTechniques,initial.futureTechniques);
+  Object.assign(idea,{applicability:'now',revisit:0,minLevel:0,requiredSkills:[],requiredGear:[],passiveIds:[]});
+  const blocked=await check();
+  assert.equal(blocked.news.reason,'tracked');
+  assert.equal(blocked.news.ideas.length,0);
+  const partial=await act('edit',{build:{level:'40',skills:'Greater Eviscerate (Level 3)\nRending Dash',gear:'Weapon: Test Sword'}});
+  assert.deepEqual(partial.futureTechniques[0].missing,['Eviscerate']);
+  const count=cli.calls.length;
+  const ready=await act('edit',{build:{skills:'Eviscerate (Level 3) + Gouge\nRending Dash'}});
+  assert.deepEqual(ready.futureTechniques[0].missing,[]);
+  assert.equal(cli.calls.length,count);
+  cli.links=[];
+  assert.equal((await check()).futureTechniques.length,1);
+  delete cli.links;
+  const promoted=await check();
+  const sent=JSON.parse(cli.calls.at(-1).input.split('\n\n').at(-1));
+  assert.equal(sent.future[0].review,true);
+  assert.equal(promoted.news.verdict,'techniques-found');
+  assert.equal(promoted.news.ideas[0].revisitedDate,initial.news.date);
+  assert.deepEqual(promoted.futureTechniques,[]);
+  assert.equal(promoted.treePlan,undefined);
+});
+
+test('save and stop tracking a missing support on the latest verified technique without another search',async t=>{
+  const dir=fs.mkdtempSync(join(tmpdir(),'buildsmith-defer-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const cli=fakeCLI(t),db=workspace(dir,{seed:false}),id=db.read().builds[0].id;
+  const act=async (op,data={})=>(await db.act({id,version:db.read().version,op,...data})).state.builds[0];
+  const idea={...sample.ideas[0],origin:'player',sourceIds:[1],steps:['Perforate'],
+    addition:'New Support',difference:'Missing support',rule:'Compatible',applicability:'now',
+    change:'Use New Support on Perforate'};
+  Object.assign(cli.result,{ideas:[idea],answerIds:[1],verdict:'techniques-found'});
+  cli.result.sources[1].status='demonstration';
+  const b=await act('news',{mode:'techniques',confirmCloud:true});
+  const data={date:b.news.date,index:0};
+  await assert.rejects(act('deferIdea',{...data,date:'earlier'}),/latest report/);
+  const saved=await act('deferIdea',data);
+  assert.deepEqual(saved.futureTechniques[0].missing,['New Support']);
+  await assert.rejects(act('deferIdea',data),/already tracked/);
+  await assert.rejects(act('forgetFuture',{date:'earlier'}),/no longer tracked/);
+  const updated=await act('edit',{build:{skills:'Perforate + New Support'}});
+  assert.deepEqual(updated.futureTechniques[0].missing,[]);
+  const removed=await act('forgetFuture',data);
+  assert.deepEqual(removed.futureTechniques,[]);
+  assert.deepEqual(removed.news,JSON.parse(JSON.stringify(b.news)));
+  assert.equal(cli.calls.length,1);
+});
+
+test('older eligible techniques get a turn even with more than twelve saved leads',()=>{
+  const b={futureTechniques:Array.from({length:14},(_,i)=>({title:'Idea '+i,date:String(i),
+    sources:[],requiredSkills:i===0?['Later']:[],requiredGear:[]}))};
+  const first=futureContext(b);
+  assert.equal(first.length,12);
+  assert.ok(first.every(i=>i.review));
+  rememberFuture(b,{mode:'techniques',date:'2026-05-01',ideas:[]});
+  assert.equal(futureContext(b)[0].title,'Idea 13');
+  assert.equal(b.futureTechniques.length,14);
 });

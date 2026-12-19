@@ -17,7 +17,13 @@ Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from 
 
 Each check starts a live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Discoveries** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
 
-Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. When a technique repeats your routine, setup or prior discoveries, the search looks for alternatives. If only a duplicate comes back, Buildsmith can make one additional live Codex request within the same time limit. The search counter includes both attempts. A technique check can find no new interaction. A future idea may resurface when it becomes usable.
+Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. When a technique repeats your routine, setup or prior discoveries, the search looks for alternatives. If only a duplicate comes back, Buildsmith can make one additional live Codex request within the same time limit. The search counter includes both attempts. A technique check can find no new interaction.
+
+### Saved for later
+
+When a player guide demonstrates a technique suited to your goal but you lack a required skill, item or level, **What am I missing?** can save it automatically. Open **Discoveries → Saved for later** to see the missing requirements, original sources and **Stop tracking**. This list survives other searches and restarts. For an immediate suggestion that requires a new gem or item, choose **Save for later** to track that addition in your setup. Removing a reminder keeps the research history.
+
+Buildsmith checks the imported level, equipped gems and named gear locally on refresh. For manual builds it checks your edited fields. **Ready to recheck** means those milestones match. The next **What am I missing?** search asks Codex to verify the interaction, patch, attributes, resources and other constraints using fresh evidence. An eligible technique can then move to the current recommendation. No background Codex calls or automatic plan edits occur. The model receives up to twelve tracked summaries per check with eligible entries first.
 
 Buildsmith keeps up to six dated summaries per search type per build, including useful findings from earlier setups. It favors stronger findings when space runs out. Each check can reuse up to seven summaries and public links as leads. Setup changes flag older results for verification. Earlier reports cannot apply changes. A weaker result alone does not retract a finding. Existing libraries pick up available reports on the next successful check.
 

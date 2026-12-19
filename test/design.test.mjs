@@ -124,7 +124,7 @@ test('Discoveries preserves older impacts without promoting historical advice to
   assert.doesNotMatch(result,/javascript:|apply-idea|<stance>|<source>/);
   b.discoveries[1].superseded=true;
   assert.doesNotMatch(reports.discoveries(b),/An earlier check found an impact/);
-  Object.assign(b.news,{mode:'techniques',reason:'rotation',verdict:'no-match'});
+  Object.assign(b.news,{mode:'techniques',reason:'rotation',matched:'Combo',verdict:'no-match'});
   assert.match(reports.discoveries(b),/Already in your rotation/);
 });
 
@@ -230,4 +230,17 @@ test('only a deliberate filter generation writes a file and the shell is shared 
   assert.doesNotMatch(components,/\.tree-page\s+(?:#agent|\.banner|\.tabs)/);
   assert.match(read('tree.js'),/class="section-head"/);
   assert.match(read('tree.js'),/new ResizeObserver/);
+});
+
+test('the discovery button surfaces eligible reminders and keeps source details collapsed',()=>{
+  const item={title:'Try <combo>',change:'Use the opener',date:'2026-12-01',requirements:'Check mana',
+    sources:[{title:'Guide',link:'https://maxroll.gg/poe2/guide'}],missing:['New gem']};
+  const b={game:'Path of Exile 2',skills:'Example',futureTechniques:[item]};
+  const waiting=reports.discoveries(b);
+  assert.match(waiting,/Saved for later/);
+  assert.match(waiting,/Waiting for New gem/);
+  assert.doesNotMatch(waiting,/Ready to recheck|<combo>|apply-idea/);
+  item.missing=[];
+  assert.match(reports.guidedChecks(b),/Ready to recheck · Try &lt;combo&gt;/);
+  assert.match(reports.discoveries(b),/data-act="forget-future"/);
 });

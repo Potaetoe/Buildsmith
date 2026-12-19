@@ -18,9 +18,14 @@ function newsIdea(b,idea,index,stale){
    idea.origin==='experiment'?'AI experiment':idea.origin==='player'?'Player strategy':'',idea.confidence&&idea.confidence+' confidence',idea.timing];
  const ids=idea.passiveIds||[];
  const canApply=ids.length&&!stale&&b.character;
+ const technique=b.news.mode==='techniques'&&idea.origin==='player';
+ const tracked=b.futureTechniques?.some(item=>item.date===b.news.date);
+ const defer=technique&&!stale&&!tracked&&(idea.addition||idea.applicability==='later')&&
+   idea.sourceIds.some(i=>b.news.sources[i]?.evidence==='observed'&&['discovery','demonstration'].includes(b.news.sources[i].status));
  const planned=b.treePlan?.ids?.filter(id=>!b.treePlan.base?.includes(id))||[];
  return `<article class="ref idea">
  <div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${esc(idea.title)}</h3></div>
+ ${technique?line('Before trying',idea.requirements):''}
  <details><summary>Compare with my build</summary><div class="report-meta">${esc(meta.filter(Boolean).join(' · '))}</div>
  <p>${esc(idea.change)}</p>${line('Why it matters',idea.relevance)}
  ${line('Gain',idea.gain)}${line('Tradeoff',idea.tradeoff)}
@@ -28,13 +33,13 @@ function newsIdea(b,idea,index,stale){
  <h3>${b.character?'Imported character':'Current build'}</h3>
  <p>${esc([current.className,current.level&&'Level '+current.level,current.patch].filter(Boolean).join(' · '))}</p>
  ${line('Goal',b.goal)}${line('Saved rotation',b.rotation)}
- ${line('Planned additions',planned.map(id=>'#'+id).join(', '))}
+ ${planned.length?line('Planned additions',planned.length+' passive points'):''}
  ${['skills','gear','passives'].filter(k=>current[k]).map(k=>`<details><summary>${fields[k]}</summary><p class="preserve">${esc(current[k])}</p></details>`).join('')}
- </div><div><h3>Proposed change</h3><p>${esc(idea.change)}</p>${line('Difference',idea.difference)}${line('PoE2 rule',idea.rule)}${line('How it works',idea.mechanism)}${line('Requirements',idea.requirements)}
+ </div><div><h3>Proposed change</h3><p>${esc(idea.change)}</p>${line('Difference',idea.difference)}${line('PoE2 rule',idea.rule)}${line('How it works',idea.mechanism)}${technique?'':line('Requirements',idea.requirements)}
  ${line('Test',idea.test)}${line('Measure',idea.measure)}</div></div></details>
  <details><summary>Supporting sources (${idea.sourceIds.length})</summary>${idea.sourceIds.map(i=>newsSource(b.news.sources[i])).join('')}</details>
  ${line('Suggested passives',ids.map((id,i)=>idea.treePicks?.[i]?.name||'Passive').join(', '))}${ids.length?`<details><summary>Passive IDs</summary>${esc(ids.join(', '))}</details>`:''}
- <div class="flex wrap">${canApply?btn('apply-idea','Apply to plan','check','solid',key):''}${btn('save-idea','Save idea to notes','book','',key)}</div></article>`;
+ <div class="flex wrap">${canApply?btn('apply-idea','Apply to plan','check','solid',key):''}${defer?btn('defer-idea','Save for later','book','',key):''}${btn('save-idea','Save idea to notes','book','',key)}</div></article>`;
 }
 
 function newsReceipt(b,files){
@@ -75,12 +80,13 @@ export const checks={
 };
 export function guidedChecks(b,busy=false){
  if(busy||!canFilter(b))return '';
+ const ready=b.futureTechniques?.find(item=>item.missing?.length===0);
  return `<section class="ref guided" aria-label="Compare my build">
  <div class="guided-actions">${['impact','techniques'].map(mode=>{
    const c=checks[mode];
-   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${c.description}</p></div>`;
+   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${mode==='techniques'&&ready?'Ready to recheck · '+esc(ready.title):c.description}</p></div>`;
  }).join('')}${b.character?`<div>${reviewButton('solid full')}<p class="hint">Adds compatible passives and saves the PoE2 planner and loot filter.</p></div>`:`<div>${btn('research','Find player builds','search','solid full')}<p class="hint">Get advice for your goal.</p></div>`}</div>
- <p class="hint">Uses Codex web search with your setup, rotation, goal and relevant discoveries. ${b.character?'Only Improve my build saves changes automatically.':'Your plan stays unchanged.'}</p>
+ <p class="hint">Uses Codex web search with your setup, rotation, goal and relevant discoveries. ${b.character?'Only Improve my build updates your plan.':'Your plan stays unchanged.'}</p>
  </section>`;
 }
 
@@ -96,9 +102,9 @@ function importComparison(b){
 
 function newsAnswer(r){
  const verdict={affected:'A change affects your build',reported:'Players report a possible change','no-confirmed-impact':'No impact confirmed',uncertain:'The evidence is incomplete',
-   'techniques-found':'A technique to try','no-match':'No matching technique found'}[r.verdict];
+   future:'Something to try later','techniques-found':'A technique to try','no-match':'No matching technique found'}[r.verdict];
  const cited=(r.answerIds||[]).map(i=>r.sources[i]).filter(Boolean);
- return `<div role="status"><h3>${esc(r.reason==='rotation'?'Already in your rotation':r.reason==='discovered'?'Already discovered':r.reason==='setup'?'Already in your setup':verdict||'Research briefing')}</h3></div>
+ return `<div role="status"><h3>${esc(r.reason==='tracked'?'Already saved for later':r.reason==='rotation'&&r.matched?'Already in your rotation':r.reason==='discovered'?'Already discovered':r.reason==='setup'?'Already in your setup':verdict||'Research briefing')}</h3></div>
  ${r.verdict==='reported'?'<p class="stale">This comes from community reports. Confirm it in official notes or test it before changing your build.</p>':''}
  <p class="preserve">${esc(r.answer)}</p>
  ${cited.length?`<details><summary>Evidence for this answer (${cited.length})</summary>${cited.map(newsSource).join('')}</details>`:''}`;
@@ -201,6 +207,21 @@ function previousDiscoveries(b,displayed){
  return '<details class="ref"><summary>Previous discoveries ('+items.length+')</summary>'+rows.join('')+'</details>';
 }
 
+function futureTechniques(b){
+ const items=b.futureTechniques||[];
+ if(!items.length)return '';
+ const rows=items.toSorted((a,b)=>a.missing.length-b.missing.length).map(item=>{
+   const missing=item.missing||[];
+   const status=missing.length?'Waiting for '+esc(missing.join(', ')):'Ready to recheck';
+   const sources=item.sources.map(s=>'<div class="news-source"><span>'+esc(s.title)+'</span>'+sourceLink(s)+'</div>').join('');
+   return '<details><summary>'+esc(item.title)+' · '+status+'</summary><p>'+esc(item.change)+'</p>'+
+     '<p>'+esc(item.requirements)+'</p><p class="hint">'+esc([item.patch,date(item.date)].filter(Boolean).join(' · '))+'</p>'+
+     sources+btn('forget-future','Stop tracking','close','',item.date)+'</details>';
+ }).join('');
+ return '<section class="ref"><h3>Saved for later</h3>'+rows+
+   '<p class="hint">What am I missing? rechecks eligible techniques against live sources. Your plan stays unchanged.</p></section>';
+}
+
 export function discoveries(b,progress={}){
  const {busy,requestMode,lastMode,lastError}=progress;
  const primary=busy?requestMode:lastError?lastMode:
@@ -214,7 +235,7 @@ export function discoveries(b,progress={}){
    (b.character||!canFilter(b)?btn('research','Find player builds','search'):'')+
    (canFilter(b)?btn('explore-news','Explore game news','news','','overview'):'')+
    '</div><p class="hint">These searches use Codex with your setup, goal and saved rotation. Neither updates your plan.</p></details>';
- return heading('Discoveries',busy?btn('stop','Stop search','stop'):'')+guidedChecks(b,busy)+main+
+ return heading('Discoveries',busy?btn('stop','Stop search','stop'):'')+guidedChecks(b,busy)+main+futureTechniques(b)+
    (alternate?'<details class="ref"><summary>'+esc(secondary)+' · '+esc(date(other.date))+'</summary>'+alternate+'</details>':'')+
    previousDiscoveries(b,current?.date)+more;
 }

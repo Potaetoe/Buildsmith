@@ -51,7 +51,7 @@ try {
         'lib\research.mjs','lib\research-fields.mjs','lib\research-job.mjs','lib\research-report.mjs',
         'lib\news.mjs','lib\news-job.mjs','lib\news-schema.mjs','lib\news-report.mjs','lib\patch-index.mjs',
         'lib\workspace.mjs','lib\library-store.mjs','lib\starter.json','lib\commands.mjs',
-        'lib\discoveries.mjs','lib\novelty.mjs',
+        'lib\discoveries.mjs','lib\novelty.mjs','lib\future-techniques.mjs',
         'lib\build-profile.mjs','lib\build-sources.mjs','lib\build-ideas.mjs','lib\build-review.mjs',
         'lib\campaign-report.mjs','lib\research-records.mjs','lib\character-import.mjs',
         'lib\character.mjs','lib\roster.mjs','lib\importer.mjs','lib\pobtree.mjs','lib\tree-map.mjs',

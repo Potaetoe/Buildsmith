@@ -461,6 +461,11 @@ async function action(a,v) {
     });
     break;
   }
+  case 'defer-idea':await update('deferIdea',{index:Number(v),date:b.news.date},'Saved for later.');break;
+  case 'forget-future':
+    confirmAction('Stop tracking this technique?','This removes the reminder. Your earlier research stays in Previous discoveries.','Stop tracking',
+      ()=>update('forgetFuture',{date:v},'Removed the reminder.'));
+    break;
   case 'save-idea':await update('saveIdea',{index:Number(v),date:b.news.date},'Saved the idea and sources to Notes. Undo it in History.');break;
   case 'codex-status':await showCodex();break;
   case 'updates':await updates.open();break;
