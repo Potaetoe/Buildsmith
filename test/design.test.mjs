@@ -5,13 +5,81 @@ import {runInNewContext} from 'node:vm';
 import * as views from '../public/views.js';
 import * as reports from '../public/reports.js';
 
+import {createChecks} from '../public/checks.js';
+import {createUpdates} from '../public/updates.js';
+import * as characters from '../public/characters.js';
+
 const read=file=>readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
 // Exercise the browser controller with real module exports and a stub DOM.
 const controller=read('app.js').replace(/^import .*$/gm,'');
-const uiSource=read('app.js')+read('views.js')+read('reports.js');
+const uiSource=['app','views','reports','characters','updates','checks'].map(name=>read(name+'.js')).join('\n');
 const styles=read('style.css');
 const tokens=styles.match(/:root\s*\{([^}]+)\}/)[1];
 const components=styles.replace(tokens,'')+'\n'+read('tree.css');
+
+test('guided checks cancel once and retry only the current character review',async()=>{
+  const calls=[],notices=[];
+  const controller=createChecks({
+    settings:()=>({goal:true}),keepDraft:()=>true,show(){},render(){},notify:text=>notices.push(text),
+    async act(op,data,signal){
+      calls.push([op,data.characterReview,data.keepDraft]);
+      if(calls.length===1)await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)));
+      if(calls.length===2)throw new Error('Offline');
+      return {planUpdate:{message:'Saved'}};
+    }
+  });
+  const pending=controller.review();
+  await controller.research();
+  assert.equal(controller.busy,true);
+  controller.stop();
+  await pending;
+  assert.equal(controller.busy,false);
+  assert.equal(controller.progress().lastError,'');
+  await controller.review();
+  assert.equal(controller.progress().lastError,'Offline');
+  await controller.retry();
+  assert.deepEqual(calls,Array(3).fill(['research',true,true]));
+  assert.deepEqual(notices,['Request stopped.','Saved']);
+  controller.reset();
+  assert.equal(controller.progress().lastCharacterReview,false);
+});
+
+test('update polling leaves dialogs and downloaded installers alone and protects tree drafts',async()=>{
+  const modal={open:true},calls=[];
+  const updates=createUpdates({
+    modal,$:()=>null,notify(){},dialog(){},hasDraft:()=>true,
+    async api(path,{op}){
+      calls.push([path,op]);
+      return {status:'available',version:'1.2.3',ready:op==='download'};
+    }
+  });
+  await updates.poll();
+  modal.open=false;
+  await updates.poll();
+  assert.equal(updates.label(),'Update available');
+  await updates.download();
+  await updates.poll();
+  assert.equal(updates.label(),'Install update');
+  await assert.rejects(updates.install(),/tree edits/);
+  assert.deepEqual(calls,[['updates','check'],['updates','download']]);
+});
+
+test('a closed character dialog cannot replace the next preview',async()=>{
+  const controls={isConnected:true,addEventListener(){}},body={},modal={
+    open:true,classList:{add(){}},querySelector:()=>({})
+  };
+  const calls=[];
+  await characters.openCharacters({
+    modal,dialog(){},$:s=>s==='#characters'?controls:s==='#roster-body'?body:{},
+    async characterAPI(op){
+      calls.push(op);
+      controls.isConnected=false;
+      return {};
+    }
+  });
+  assert.deepEqual(calls,['status']);
+  assert.equal(body.innerHTML,undefined);
+});
 
 test('guided checks work without chat and lead with the answer and evidence',async()=>{
   const calls=[];
@@ -19,7 +87,7 @@ test('guided checks work without chat and lead with the answer and evidence',asy
     main=render=()=>{};
     act=async(op,data)=>calls.push({op,...data});
     ({newsView,overview,action})`,{
-    ...views,...reports,URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    ...views,...reports,...characters,createChecks,createUpdates,URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     setInterval(){},clearInterval(){},document:{querySelector:()=>({value:'Draft',scrollIntoView(){}}),addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });
@@ -53,7 +121,7 @@ test('source changes open directly and guided reviews never submit a draft or co
     ]}]};
     act=async(op,data)=>calls.push({op,...data});
     ({action,reviewFields,build})`,{
-    ...views,...reports,calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    ...views,...reports,...characters,createChecks,createUpdates,calls,window:{},AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     clearInterval(){},document:{querySelector:s=>s==='#modal'?modal:{scrollIntoView(){}},addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
   });

@@ -1,11 +1,14 @@
 import {esc,fields,icon,btn,date,kinds,canFilter,heading,reviewButton,fileStatus,sourceLink,rows} from './views.js';
-import {checks,guidedChecks,newsView,researchView,proposal,staleReport} from './reports.js';
+import {guidedChecks,newsView,researchView,proposal} from './reports.js';
+import {openCharacters,characterPanel} from './characters.js';
+import {createUpdates} from './updates.js';
+import {createChecks} from './checks.js';
 
 const $=s=>document.querySelector(s);
 const token=$('meta[name=buildsmith]').content;
 const modal=$('#modal');
-let state, active=localStorage.getItem('active'), section='overview',busy=null,timer;
-let requestMode='',lastError='',lastMode='',lastCharacterReview=false,filterPreview=null;
+let state, active=localStorage.getItem('active'), section='overview',timer;
+let filterPreview=null;
 const filterSettings=new Map();
 const compact=matchMedia('(max-width:760px)');
 let libraryOpen=false;
@@ -75,9 +78,8 @@ function treeReceipt(b){
     files?'PoE2 files · View placement details':'Review passive suggestions';
  return `<details class="tree-change" ${failed?'open':''}><summary>${esc(title)}</summary>${content}</details>`;
 }
-let newsMode='overview';
 const build=()=>state?.builds.find(b=>b.id===active&&!b.archived);
-const choose=(id)=>{active=id;section='overview';lastError='';lastMode='';localStorage.setItem('active',active||'')};
+const choose=(id)=>{active=id;section='overview';checks.reset();localStorage.setItem('active',active||'')};
 function notify(msg){
   const e=modal.open?$('#error'):$('#toast');
   e.textContent=msg;e.hidden=false;clearTimeout(timer);
@@ -90,54 +92,26 @@ async function api(path,body,signal) {
   return result;
 }
 async function act(op,data={},signal) {
-  if(busy && signal!==busy.signal)throw new Error('Finish or stop the current request first.');
+  if(checks.busy&&!checks.owns(signal))throw new Error('Finish or stop the current request first.');
   const result=await api('action',{version:state.version,id:active,op,...data},signal);
   state=result.state;
   if(result.files)rememberFiles(state.builds.find(b=>b.id===result.id),result.files);
   if(active!==result.id || !build())choose(state.builds.find(b=>b.id===result.id&&!b.archived)?.id || state.builds.find(b=>!b.archived)?.id);
   return result;
 }
-let release,updateTask;
-function updateLabel(){
- return release?.status==='available'?(release.ready?'Install update':'Update available'):'Check for updates';
-}
-function showUpdates(){
- const newer=release?.status==='available';
- const progress=updateTask==='download'?'Downloading and verifying the installer.':updateTask==='install'?'Opening Windows Installer.':'Checking GitHub for updates.';
- const summary=updateTask?progress:release?.ready?'Buildsmith '+release.version+' is downloaded and verified.':release?.message;
- const button=release?.ready?btn('install-update','Close & install','check','solid'):btn('download-update','Download update','export','solid');
- dialog('Buildsmith updates',`<div id="update-status" role="status">
-   ${release?.current?'<p>Installed version '+esc(release.current)+'</p>':''}
-   <p class="flex">${updateTask?'<span class="spinner"></span>':''}${esc(summary||'Checking for updates.')}</p>
-   ${newer?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(release.url)+'">Read release notes on GitHub</a></p>':''}
-   <p class="hint">${release?.ready?'Save your work first. Windows Installer closes Buildsmith to update it. Reopen it from Start when setup finishes. Your saved builds stay on this PC.':'Buildsmith checks public GitHub releases at startup. Only the installer is downloaded when you choose an update. No character data is sent.'}</p>
-   </div><div class="actions wrap">${btn('close',newer?'Later':'Close','','plain')}
-   ${!updateTask?btn('recheck-update','Check again','refresh')+(newer?button:''):''}</div>`);
-}
-async function checkUpdate(op='check',visible=false){
- if(updateTask){if(visible)showUpdates();return}
- if(op==='install'&&state.builds.some(b=>window.hasTreeDraft?.(b.id)))throw new Error('Save or discard your tree edits first.');
- updateTask=op;
- if(visible)showUpdates();
- try{
-   const result=await api('updates',{op,version:release?.version,confirm:op==='install'});
-   if(result.accepted){modal.close();notify('Opening Windows Installer.');release=undefined;return}
-   const changed=result.status==='available'&&result.version!==release?.version;
-   release=result;
-   if(!visible&&changed&&!modal.open)notify('Buildsmith '+result.version+' is available. Choose Update available in your library.');
- }catch(e){
-   release={status:'unavailable',current:release?.current,message:e.message};
- }finally{
-   updateTask=null;
-   const control=$('[data-act=updates]');
-   if(control){
-     control.textContent=updateLabel();
-     control.insertAdjacentHTML('afterbegin',icon('export'));
-     control.classList.toggle('available',release?.status==='available');
-   }
-   if(modal.open&&$('#update-status'))showUpdates();
+const updates=createUpdates({
+ api,modal,$,dialog,notify,
+ hasDraft:()=>state.builds.some(b=>window.hasTreeDraft?.(b.id))
+});
+const checks=createChecks({
+ api,act:(...args)=>act(...args),notify,render:()=>render(),
+ settings:()=>exportSettings(active),keepDraft,counter:()=>$('#news-elapsed'),
+ show(mode){
+   section=mode;main();
+   if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
+   else $('.tabs').scrollIntoView({block:'start'});
  }
-}
+});
 function sidebar(){
  const list=state.builds.filter(b=>!b.archived);
  $('#compact').innerHTML=`${btn('toggle-library','Library','book','plain')}<strong>Buildsmith</strong>`;
@@ -147,7 +121,7 @@ function sidebar(){
  <nav>${list.map(b=>`<button data-act="select" data-value="${b.id}" class="build-item ${b.id===active?'on':''}">
  <span class="sigil">${icon('sword',19)}</span><span><b>${esc(b.name)}</b><small>${esc(b.character?[(b.level&&'Lvl '+b.level),b.className].filter(Boolean).join(' · '):b.research?.origin==='starter'?'Example · Level 22':b.game)}</small></span></button>`).join('')}</nav></div>
  <div class="utility">${btn('import','Import backup','import','plain')}${btn('archive-list','Archive','archive','plain')}
- ${btn('codex-status','Check Codex','spark','plain')}${btn('updates',updateLabel(),'export',release?.status==='available'?'plain available':'plain')}${btn('help','How to use','help','plain')}</div>
+ ${btn('codex-status','Check Codex','spark','plain')}${btn('updates',updates.label(),'export',updates.available?'plain available':'plain')}${btn('help','How to use','help','plain')}</div>
  <div class="storage">${icon('refresh',17)}<span id="sync-status" role="status">${esc(syncLabel)}</span></div>`;
 }
 function overview(b){
@@ -167,7 +141,7 @@ function overview(b){
  };
  const edited=b.character&&['level','className','skills','gear','passives'].some(k=>(b.character.fields[k]||'')!==(b[k]||''));
  const hint=b.character?'Review & update plan saves compatible passives and writes the planner and loot filter.':'';
- return heading('Build overview',tools,hint)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,busy)+`<div class="overview">
+ return heading('Build overview',tools,hint)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy)+`<div class="overview">
  ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
  ${block('goal','target',paragraph('goal'),'wide goal')}
  ${block('rotation','flow',rotation,'wide')}
@@ -270,7 +244,7 @@ async function mountTree(b,external=null){
  try{
    const view=await api('tree',request);
    if(!container.isConnected)return;
-   if(busy){$('#tree-panel').innerHTML='<div class="notice">Finish the current request before editing passives.</div>';return}
+   if(checks.busy){$('#tree-panel').innerHTML='<div class="notice">Finish the current request before editing passives.</div>';return}
    if(view.warning)view.graph.warnings.push(view.warning);
    if(external){
      view.proposal={ids:external.ids,label:'Imported planner · '+external.name};
@@ -365,15 +339,15 @@ function main(installFilter=false){
  const b=build();
  if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
  const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['research','Player builds','search'],['news','Build ideas','news'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
- const progress={busy,requestMode,lastMode,lastError};
+ const progress=checks.progress();
  const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
-  research:b=>researchView(b,{...progress,lastCharacterReview,plan:planSummary(b)}),
-  news:b=>newsView(b,{...progress,newsMode,files:receiptFor(b)}),
+  research:b=>researchView(b,{...progress,plan:planSummary(b)}),
+  news:b=>newsView(b,{...progress,files:receiptFor(b)}),
   sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
  $('#main').innerHTML=`<header class="banner">
  <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
  <h1>${esc(b.name)}</h1><div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div>
- <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${busy&&section!==requestMode?btn('stop','Stop search','stop'):''}</div></header>
+ <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${progress.busy&&section!==progress.requestMode?btn('stop','Stop search','stop'):''}</div></header>
  <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
  <div class="canvas">${views[section](b)}</div>`;
  syncPanes();
@@ -430,228 +404,21 @@ async function inspect(form) {
  $('#inspect').textContent='Save source';$('#preview').scrollIntoView({block:'nearest'});
 }
 const characterAPI=(op,options={})=>api('characters',{op,...options});
-const characterSource=c=>c.fromGame?'GGG via PoB2':c.source==='file'?'PoB2 export':'PoB2 save';
-const reviewNotice=()=>`Codex searches with your imported setup and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
-function characterCounts(c){
- return `<div class="character-counts">${[['equipment','Equipped'],['skills','Skill groups'],['passives','Passives']].map(([key,name])=>
-  `<span><b>${esc(c.counts[key]??'—')}</b> ${name}</span>`).join('')}</div>`;
-}
-function characterDetails(c){
- return `${c.warnings.map(w=>`<p class="character-warning">${esc(w)}</p>`).join('')}
- <details class="character-details"><summary>Inspect imported fields</summary>${rows(c.fields)}</details>`;
-}
-function characterPanel(b){
- const c=b.character;
- return `<section class="build-block wide snapshot">
- <div class="bar wrap"><div class="flex"><span class="snapshot-icon">${icon('people',20)}</span><div>
- <h3>${characterSource(c)}${c.source==='file'?' snapshot':' · linked'}</h3>
- <small>${esc([c.league,(c.modified?'Source saved '+date(c.modified):'Imported '+date(c.date))].filter(Boolean).join(' · '))}</small></div></div>
- <div class="flex wrap">${c.source==='file'?btn('characters','New import','import'):btn('refresh-character','Refresh','refresh')}
- </div></div>
- <details><summary>Import details</summary>
- ${characterCounts(c)}
- ${c.pobTotals?'<details class="character-details"><summary>Matched PoB2 configuration</summary><p>'+esc(c.pobTotals)+'</p><small>Verify in-game Spirit and resistances. PoB2 assumptions can differ from your campaign.</small></details>':''}
- ${b.research?.origin==='campaign'&&!staleReport(b)?btn('tab','See campaign research','book','plain','research'):''}
- ${c.source==='pob'?'<p class="hint">'+(c.fromGame?'Reimport in PoB2 to update this character.':'Save over this build in PoB2 to update it here.')+' Review conflicting edits before syncing.</p>':''}
- ${characterDetails(c)}</details></section>`;
-}
 async function reviewCharacter(){
  if(!build()?.character)throw new Error('Choose an imported character first.');
- await runCheck('research',true);
+ await checks.review();
 }
 
-// Each request belongs to one dialog. A response after closing it cannot replace a later preview.
-async function openCharacters(target=null){
- dialog('My characters',`<fieldset id="characters"><div id="roster-body"></div></fieldset>
- <div id="roster-progress" class="progress hint" role="status" hidden></div>
- <footer class="character-footer">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</footer>`,true);
- modal.classList.add('roster-dialog');
- const controls=$('#characters'),body=$('#roster-body'),progress=$('#roster-progress'),close=modal.querySelector('[data-act=close]');
- const open=()=>modal.open&&controls.isConnected;
- const realm='poe2';
- let status={},source='pob',pending=null;
- const preventClose=e=>e.preventDefault();
- async function run(label,fn,committing=false){
-   if(!open()||controls.disabled)return;
-   controls.disabled=true;$('#error').hidden=true;
-   progress.hidden=false;progress.textContent=label;
-   if(committing){close.disabled=true;modal.addEventListener('cancel',preventClose)}
-   try{await fn()}
-   catch(e){
-     if(open()){
-       notify(e.message);$('#error').scrollIntoView({block:'nearest'});
-     }
-   }finally{
-     controls.disabled=false;progress.hidden=true;close.disabled=false;
-     if(committing)modal.removeEventListener('cancel',preventClose);
-   }
- }
- const identity=c=>[c.level&&'Level '+c.level,c.className,c.league,c.modified&&'Saved '+date(c.modified)].filter(Boolean).join(' · ');
- const actionButton=(op,label,ic,cls='',value='')=>btn('roster-'+op,label,ic,cls,value);
- function heading(){
-   const tab=(key,label,ic)=>actionButton('source',label,ic,source===key?'chosen':'',key)
-     .replace('<button ','<button aria-pressed="'+(source===key)+'" ');
-   return `<div class="bar wrap roster-controls">
-   <div class="roster-tabs" role="group" aria-label="Character source">${tab('pob','Path of Building 2','book')}${tab('file','File or code','import')}</div>
-   ${source==='pob'?`<div class="flex">${status.canOpen?actionButton('open','Open PoB2','external','outline'):''}${actionButton('rescan','Rescan','refresh')}</div>`:''}</div>`;
- }
- function steps(){
-   return `<ol class="pob-steps">
-    <li>Open <b>Path of Building 2</b>. In <b>Import/Export Build</b>, authorize with Path of Exile.</li>
-    <li>Choose your league and character. Import <b>Passive Tree and Jewels</b>, then <b>Items and Skills</b>.</li>
-    <li>Return here and click <b>Rescan</b>. Repeat for each character you want to add.</li>
-   </ol><p class="hint">To keep separate PoB2 saves, use <kbd>Ctrl</kbd> + <kbd>S</kbd> for each build. You can also open an XML file under <b>File or code</b>.</p>`;
- }
- async function list(refresh=false,linked=null){
-   pending=null;
-   body.innerHTML=heading()+'<div id="character-list"></div>';
-   modal.scrollTop=0;
-   const contents=$('#character-list');
-   if(source==='file'){
-     contents.innerHTML=`<div class="roster-file">
-     <h3>Open a Path of Building 2 export</h3>
-     <p class="hint">Choose a saved XML or paste the complete export code. This creates a separate snapshot that you can review anytime.</p>
-     ${actionButton('file','Choose XML or TXT','file')}<input type="file" accept=".xml,.txt" id="character-file" hidden>
-     <label class="field" for="character-code">PoB2 code or XML</label>
-     <textarea id="character-code" rows="4" maxlength="4194304" placeholder="Paste your export here" spellcheck="false" autocomplete="off"></textarea>
-     <div class="bar wrap"><small>Up to 4 MiB · No links or login details</small>${actionButton('paste','Preview export','arrow','solid')}</div></div>`;
-     return;
-   }
-   const {characters,warnings=[]}=await characterAPI('list',{source,realm,refresh});
-   if(!open())return;
-   contents.innerHTML=`${characters.length?`<div class="caption">Available on this PC · ${characters.length}</div>
-     <p class="hint">Choose a character or save to preview. For updated gear or another character, import in PoB2 and click Rescan.</p>
-     <div class="roster-list">${characters.map(c=>`<button type="button" data-act="roster-preview" class="${c.fromGame?'game-character':''}" data-value="${esc(c.key)}">
-     <span class="snapshot-icon">${icon(c.fromGame?'sword':'file',19)}</span><span>
-     ${c.fromGame?'<span class="game-label">Last character from GGG via PoB2</span>':''}
-     <b>${esc(c.name)}</b><small>${esc(identity(c))}</small></span>
-     ${icon('arrow')}</button>`).join('')}</div>`:''}
-     ${warnings.map(w=>`<p class="character-warning">${esc(w)}</p>`).join('')}
-     ${characters.length?`<details class="roster-help"><summary>How to import a character in Path of Building 2</summary>${steps()}</details>`:
-       `<section class="roster-guide"><h3>No saves found for Path of Exile 2</h3>${steps()}</section>`}`;
-   if(linked){
-     if(!characters.some(c=>c.key===linked.key))throw new Error('Reimport this character in Path of Building 2, click Rescan and choose it from the list.');
-     await preview({key:linked.key},active);
-   }
- }
-
- function destination(){
-   const c=pending.character,b=build(),id=$('#character-destination').value;
-   const match=state.builds.find(x=>x.id===id);
-   const keep=b?.game===c.game&&b.goal;
-   const changes=match?['className','level','gear','skills','passives'].filter(k=>match[k]!== (c.fields[k]||'')).map(k=>fields[k].toLowerCase()):[];
-   const note=changes.length?'Replaces '+changes.join(', ')+'. Missing values clear those fields. History keeps the previous version.':'These fields already match your plan.';
-   $('#character-impact').innerHTML=match?
-     `<p class="hint">${esc(note)} Your goal and notes stay in place.</p>`:
-     keep?`<label class="flex"><input type="checkbox" id="keep-goal" checked>Use the goal from ${esc(b.name)}</label><p class="hint goal-preview">${esc(b.goal)}</p>`:
-       '<p class="hint">Your existing builds stay separate. You can add a goal from the new overview.</p>';
-   $('#character-actions').innerHTML=actionButton('save','Save only','check')+actionButton('review',match?'Refresh & update plan':'Import & update plan','spark','solid');
- }
- async function preview(input,updateId=''){
-   if(input.text!==undefined&&(!input.text.trim()||new Blob([input.text]).size>4*1024*1024))throw new Error('Choose a Path of Building export up to 4 MiB.');
-   const result=await characterAPI('preview',{source,realm,...input});
-   if(!open())return;
-   pending=result;
-   const c=result.character;
-   const linked=state.builds.filter(b=>!b.archived&&c.source!=='file'&&b.character?.key===c.key&&b.character.source===c.source&&b.game===c.game);
-   if(!updateId && linked.length===1)updateId=linked[0].id;
-   body.innerHTML=`<div class="bar wrap roster-back">${actionButton('back','Choose another','arrow','plain')}<small>${characterSource(c)} · Path of Exile 2</small></div>
-   <div class="roster-preview">
-    <div class="flex"><span class="snapshot-icon">${icon('sword',23)}</span><div><h3>${esc(c.name)}</h3>
-    <small>${esc(identity({...c,...c.fields}))}</small></div></div>
-    ${characterCounts(c)}
-    ${characterDetails(c)}
-   </div>
-   <label class="field" ${linked.length?'':'hidden'}>Save as<select id="character-destination">
-    <option value="">New build</option>
-    ${linked.map(b=>`<option ${updateId===b.id?'selected':''} value="${esc(b.id)}">Update ${esc(b.name)}</option>`).join('')}
-   </select></label>
-   <div id="character-impact"></div>
-   <p class="hint review-notice">Save only keeps the snapshot on this PC. ${reviewNotice()}</p>
-   <div class="actions wrap" id="character-actions"></div>`;
-   destination();modal.scrollTop=0;
- }
- async function save(andReview){
-   const id=$('#character-destination').value;
-   const result=await characterAPI('import',{id:id||active,version:state.version,previewId:pending.previewId,
-     mode:id?'refresh':'new',keepGoal:!!$('#keep-goal')?.checked});
-   state=result.state;choose(result.id);modal.close();render(true);
-   if(andReview)await reviewCharacter();
-   else notify(id?'Snapshot updated.':'Character saved as a separate build.');
- }
- controls.addEventListener('click',e=>{
-   const button=e.target.closest('button[data-act^="roster-"]');
-   if(!button||controls.disabled)return;
-   e.stopPropagation();
-   const value=button.dataset.value;
-   switch(button.dataset.act){
-     case 'roster-source':
-       if(source!==value){source=value;void run('Opening source…',()=>list())}
-       break;
-     case 'roster-back':void run('Opening character list…',()=>list());break;
-     case 'roster-rescan':void run('Checking for updates…',()=>list(true));break;
-     case 'roster-preview':void run('Reading character…',()=>preview({key:value}));break;
-     case 'roster-file':$('#character-file').click();break;
-     case 'roster-paste':void run('Reading export…',()=>preview({text:$('#character-code').value}));break;
-     case 'roster-save':case 'roster-review':
-       void run('Saving character…',()=>save(button.dataset.act==='roster-review'),true);break;
-     case 'roster-open':void run('Opening Path of Building 2…',async()=>{
-       await characterAPI('open');
-       if(open()&&!$('#character-list .notice'))$('#character-list').insertAdjacentHTML('afterbegin','<p class="notice" role="status">After importing your character in PoB2, return here and click Rescan.</p>');
-     });break;
-   }
- });
- controls.addEventListener('change',e=>{
-   const t=e.target;
-   if(t.id==='character-destination')destination();
-   if(t.id==='character-file'&&t.files?.length){
-     const file=t.files[0];t.value='';
-     void run('Reading file…',async()=>{
-       if(file.size>4*1024*1024)throw new Error('Choose a Path of Building export up to 4 MiB.');
-       const text=await file.text();
-       if(open())await preview({text});
-     });
-   }
- });
- await run('Looking for characters…',async()=>{
-   status=await characterAPI('status');
-   if(!open())return;
-   await list(!!target,target);
- });
+function showCharacters(target){
+ return openCharacters({
+   $,modal,dialog,notify,characterAPI,state,active,onReview:reviewCharacter,
+   onSaved(result){state=result.state;choose(result.id);render(true)}
+ },target);
 }
 
 function confirmAction(title,text,label,fn){
  dialog(title,`<p>${esc(text)}</p><div class="actions">${btn('close','Cancel','','plain')}<button type="button" id="confirm" class="solid">${esc(label)}</button></div>`);
  $('#confirm').onclick=async e=>{e.target.disabled=true;try{await fn();modal.close()}catch(err){e.target.disabled=false;notify(err.message)}};
-}
-async function runCheck(mode,characterReview=false) {
- if(busy)return;
- const ctrl=new AbortController();
- busy=ctrl;requestMode=mode;lastError='';lastMode=mode;lastCharacterReview=characterReview;
- section=mode;main();
- if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
- else $('.tabs').scrollIntoView({block:'start'});
- const started=Date.now();
- const elapsed=mode==='news'?setInterval(async()=>{
-   const counter=$('#news-elapsed');
-   if(!counter)return;
-   const seconds=Math.floor((Date.now()-started)/1000)+'s';
-   try{
-     const {count,channels}=await api('news-progress',undefined,ctrl.signal);
-     counter.textContent=[seconds,count+' searches',...channels].join(' · ');
-   }catch{counter.textContent=seconds}
- },2000):null;
- try{
-   if(mode==='news')await act('news',{mode:newsMode,confirmCloud:true},ctrl.signal);
-   else await act('research',{confirmCloud:true,characterReview,keepDraft:keepDraft(),settings:exportSettings(active)},ctrl.signal);
-   if(characterReview&&build().research?.planUpdate)notify(build().research.planUpdate.message);
- }catch(e){
-   if(ctrl.signal.aborted)notify('Request stopped.');
-   else lastError=mode==='news'?'This check couldn’t finish. '+(e.message||'Check the connection and try again.'):e.message||'The request failed. Try again.';
- }finally{
-   clearInterval(elapsed);
-   busy=null;requestMode='';render();
- }
 }
 function saveFile(filename,data,type) {
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;
@@ -666,9 +433,9 @@ function download(json) {
 }
 
 async function action(a,v) {
- if(a==='stop'){busy?.abort();return}
+ if(a==='stop'){checks.stop();return}
  if(a==='close'){modal.close();return}
- if(busy&&!['tab','download-filter','retry-filter','toggle-library','close-panes'].includes(a))throw new Error('Finish or stop the current request first.');
+ if(checks.busy&&!['tab','download-filter','retry-filter','toggle-library','close-panes'].includes(a))throw new Error('Finish or stop the current request first.');
  if(libraryOpen&&a!=='close-panes')closePanes();
  const b=build();
  async function update(op,data,msg,reset=false){
@@ -683,8 +450,7 @@ async function action(a,v) {
     render();notify(result.planUpdate.message);break;
   }
   case 'explore-news':
-    newsMode=Object.hasOwn(checks,v)?v:'overview';
-    await runCheck('news');break;
+    await checks.news(v);break;
   case 'experiment':
     if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
     await act('experiment');section='news';render(true);notify('Experimental copy created. Your original build is unchanged.');break;
@@ -699,15 +465,15 @@ async function action(a,v) {
   }
   case 'save-idea':await update('saveIdea',{index:Number(v),date:b.news.date},'Saved the idea and sources to Notes. Undo it in History.');break;
   case 'codex-status':await showCodex();break;
-  case 'updates':if(release?.status==='available')showUpdates();else await checkUpdate('check',true);break;
-  case 'recheck-update':await checkUpdate('refresh',true);break;
-  case 'download-update':await checkUpdate('download',true);break;
-  case 'install-update':await checkUpdate('install',true);break;
+  case 'updates':await updates.open();break;
+  case 'recheck-update':await updates.refresh();break;
+  case 'download-update':await updates.download();break;
+  case 'install-update':await updates.install();break;
   case 'cli-review':modal.close();await reviewCharacter();break;
   case 'planner':await exportPlanner();break;
   case 'import-plan':importPlanner();break;
-  case 'characters':await openCharacters();break;
-  case 'refresh-character':await openCharacters(b.character);break;
+  case 'characters':await showCharacters();break;
+  case 'refresh-character':await showCharacters(b.character);break;
   case 'review-character':await reviewCharacter();break;
   case 'select':if(v!==active){choose(v);render(true)}break;
   case 'new':editor(true);break;
@@ -721,10 +487,10 @@ async function action(a,v) {
     if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
     else $('.tabs')?.scrollIntoView({block:'start'});
     break;
-  case 'research':await runCheck('research');break;
+  case 'research':await checks.research();break;
   case 'proposeStarter':
     await update('proposeStarter');document.querySelector('.proposal')?.closest('details')?.setAttribute('open','');break;
-  case 'retry':await runCheck('research',lastCharacterReview);break;
+  case 'retry':await checks.retry();break;
   case 'retry-filter':await loadFilter();break;
   case 'download-filter':
     if(!filterPreview||section!=='filter'||!canFilter(b))throw new Error('Wait for the preview to finish.');
@@ -823,7 +589,7 @@ document.addEventListener('keydown',e=>{
 });
 let syncing=false,syncLabel='Checking PoB2…';
 async function syncPoB(first=false){
- if(syncing||busy||modal.open||!state||section==='tree'||keepDraft())return;
+ if(syncing||checks.busy||modal.open||!state||section==='tree'||keepDraft())return;
  syncing=true;
  try{
    const version=state.version;
@@ -851,8 +617,8 @@ async function syncPoB(first=false){
    await syncPoB(true);
    if(!build())choose(state.builds.filter(b=>!b.archived).sort((a,b)=>b.updated.localeCompare(a.updated))[0]?.id);
    render(true);
-   void checkUpdate();
-   setInterval(()=>{if(!modal.open&&!updateTask&&!release?.ready)void checkUpdate()},6*60*60*1000);
+   void updates.poll();
+   setInterval(updates.poll,6*60*60*1000);
    setInterval(()=>syncPoB(),4000);
    window.addEventListener('focus',()=>syncPoB());
  }catch(e){notify(e.message)}

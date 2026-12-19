@@ -1,25 +1,24 @@
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {localGameFolder,canInstall,saveGameFile} from './lib/game-files.mjs';
+import {localGameFolder} from './lib/game-files.mjs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {workspace,preview,isCharacterReview} from './lib/workspace.mjs';
 import {treeMap,treeAsset} from './lib/tree-map.mjs';
-import {planData,validatedPlan} from './lib/upgrades.mjs';
-import {makePlanner,readPlannerIds} from './lib/planner.mjs';
 import {createRoster,defaultInstall} from './lib/roster.mjs';
-import {codexStatus} from './lib/agent.mjs';
-import {filterOptions,generateFilter} from './lib/filter.mjs';
+import {codexStatus} from './lib/codex-install.mjs';
+import {gameExports,treeRoutes} from './lib/game-exports.mjs';
+import {desktopAccess} from './lib/desktop-access.mjs';
 import {desktopUpdates} from './lib/desktop-updates.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const assets={
   '/':'text/html','/style.css':'text/css','/tree.css':'text/css',
   '/app.js':'text/javascript','/tree.js':'text/javascript','/views.js':'text/javascript','/reports.js':'text/javascript',
+  '/characters.js':'text/javascript','/checks.js':'text/javascript','/updates.js':'text/javascript',
   '/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'
 };
-const treeRoutes=new Set(['/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner']);
 const postRoutes=new Set([...treeRoutes,'/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters']);
 const maxBodyBytes=34*1024*1024;
 
@@ -38,62 +37,10 @@ async function readCommand(req){
   return data;
 }
 
-// Exchange the launch URL once, before exposing any assets or API tokens.
-function desktopAccess(port){
-  let ticket='/desktop/'+randomBytes(32).toString('hex');
-  const cookie='bs_'+port+'='+randomBytes(32).toString('hex');
-  return {
-    path:ticket,
-    allow(req,res,send){
-      if(ticket&&req.method==='GET'&&req.url===ticket){
-        ticket=null;
-        res.writeHead(303,{Location:'/','Set-Cookie':cookie+'; Path=/; HttpOnly; SameSite=Strict',
-          'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
-        res.end();
-        return false;
-      }
-      if(req.headers.cookie?.split(/;\s*/).includes(cookie))return true;
-      send(403,{error:'Use the Buildsmith desktop window.'});
-      return false;
-    }
-  };
-}
-// Commit a validated plan before exporting. An unavailable game directory must
-// never discard a completed review, and one failed file cannot block the other.
-function placement(game,kind,output){
-  try {
-    return {...saveGameFile(game,kind,output,{allowAlternate:true}),warnings:output.warnings,
-      ...(kind==='planner'?{name:output.plan.name,summary:output.summary}:{})};
-  } catch(error){return {error:error.message,filename:output.filename,warnings:output.warnings}}
-}
-function plannerFor(b,graph,plan,install,goal){
-  return makePlanner(b,{install,ids:[...plan.ids,...(plan.ids.length?graph.offTree:[])],goal,notes:plan.notes});
-}
-
 export async function start({directory=join(root,'data'),port=48173,gameFolder=localGameFolder(),pobFolders,pobInstall=defaultInstall(),desktop=false,updates}={}) {
   if(desktop&&process.env.BUILDSMITH_SMOKE==='1')gameFolder=null;
-  async function exportSaved(result,graph,settings){
-    const b=result.state.builds.find(b=>b.id===result.id);
-    const files={};
-    // Only consume settings, never client-supplied paths, file text or node data.
-    const current=()=>{if(db.read().version!==result.state.version)throw new Error('The plan changed. Generate again from the latest version.')};
-    try{
-      const view=planData(b,graph);
-      if(view.warning)throw new Error(view.warning);
-      const plan=validatedPlan(b,graph,view.plannedIds);
-      const out=await plannerFor(b,graph,plan,pobInstall,settings?.goal!==false);
-      current();
-      files.planner=placement(gameFolder,'planner',out);
-    }catch(e){files.planner={error:e.message}}
-    try{
-      const filter=generateFilter(b,{focus:settings?.focus,stage:settings?.stage});
-      current();
-      files.filter=placement(gameFolder,'filter',filter);
-    }catch(e){files.filter={error:e.message}}
-    return {...result,files};
-  }
   const token=randomBytes(32).toString('hex');
-  let origin, db, roster, busy=false, newsProgress;
+  let origin, db, roster, files, busy=false, newsProgress;
   let access;
   const lifetime=new AbortController();
   const server=createServer(async (req,res)=>{
@@ -147,43 +94,8 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       }
       if(path==='/api/preview')return send(200,preview(data.game,data));
       if(path==='/api/characters')return send(200,await roster.handle(data,db,signal));
-      if(treeRoutes.has(path)){
-        const state=db.read();
-        if(data.version!==state.version)return send(409,{error:'This snapshot changed. Reopen the tree before continuing.'});
-        const b=state.builds.find(b=>b.id===data.id&&!b.archived);
-        if(!b?.character)return send(400,{error:'Choose an imported PoE2 character first.'});
-        const graph=await treeMap(b,pobInstall);
-        const info=planData(b,graph);
-        if(path==='/api/tree')return send(200,{graph,...info});
-        if(path==='/api/read-planner'){
-          const parsed=await readPlannerIds(b,data.text,{install:pobInstall,level:data.level});
-          parsed.ids=parsed.ids.filter(id=>!graph.start.includes(id));
-          if(!parsed.ids.length)throw new Error('No passive nodes match this stage of the plan.');
-          return send(200,parsed);
-        }
-        const plan=validatedPlan(b,graph,data.ids??info.plannedIds);
-        if(path==='/api/save-tree'){
-          const saved=await db.act({op:'saveTree',version:data.version,id:b.id},signal,undefined,undefined,{plan});
-          return send(200,await exportSaved(saved,graph,data.settings));
-        }
-        if(data.ids==null&&info.warning)throw new Error(info.warning);
-        const out=await plannerFor(b,graph,plan,pobInstall,data.goal===true);
-        if(state.version!==db.read().version)throw new Error('Generate a file from the latest plan.');
-        if(path==='/api/planner')return send(200,{...out,canInstall:canInstall(gameFolder,'planner'),
-          ...(data.autoInstall===true?{placement:placement(gameFolder,'planner',out)}:{})});
-        if(data.filename!==out.filename)throw new Error('Preview the latest planner file before saving.');
-        return send(200,saveGameFile(gameFolder,'planner',out));
-      }
-      if(path==='/api/filter'||path==='/api/install-filter'){
-        const state=db.read();
-        if(data.version!==state.version)return send(409,{error:'Reload your latest build before generating a filter.'});
-        const build=state.builds.find(b=>b.id===data.id && !b.archived);
-        if(!build)return send(404,{error:'Choose an active build.'});
-        const filter=generateFilter(build,{focus:data.focus,stage:data.stage});
-        if(path==='/api/install-filter')return send(200,saveGameFile(gameFolder,'filter',filter));
-        return send(200,{...filter,options:filterOptions,canInstall:canInstall(gameFolder,'filter'),
-          ...(data.autoInstall===true?{placement:placement(gameFolder,'filter',filter)}:{})});
-      }
+      if(treeRoutes.has(path))return send(200,await files.tree(path,data,signal));
+      if(path==='/api/filter'||path==='/api/install-filter')return send(200,files.filter(path,data));
       const researching=data.op==='news'||data.op==='research';
       if(researching && busy) return send(409,{error:'A build check is already in progress.'});
       if(researching) busy=true;
@@ -209,7 +121,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         // A refresh can change gems or gear while all suggested passives are
         // already planned. Rebuild the files without creating a tree revision.
         const writeFiles=!context.keepDraft&&['applied','undone','unchanged'].includes(result.planUpdate?.status);
-        return send(200,writeFiles?await exportSaved(result,context.graph,data.settings):result);
+        return send(200,writeFiles?await files.exportSaved(result,context.graph,data.settings):result);
       }
       finally {if(researching){busy=false;newsProgress=undefined}}
     }catch(e) {
@@ -221,6 +133,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
     origin='http://127.0.0.1:'+server.address().port;
     if(desktop)access=desktopAccess(server.address().port);
     db=workspace(directory);
+    files=gameExports({db,gameFolder,pobInstall});
     roster=createRoster({folders:pobFolders,install:pobInstall});
   } catch(e){server.close();throw e;}
   function stop(){

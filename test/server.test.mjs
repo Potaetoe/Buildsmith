@@ -94,7 +94,7 @@ test('only JSON commands can reach a mutation handler',async t=>{
 
 test('all browser modules are served as JavaScript and server code stays private', async t => {
   const app = await open(t);
-  for (const file of ['app.js','tree.js','views.js','reports.js']) {
+  for (const file of ['app.js','tree.js','views.js','reports.js','characters.js','checks.js','updates.js']) {
     const res = await fetch(app.origin + '/' + file);
     assert.equal(res.status,200);
     assert.match(res.headers.get('content-type'),/^text\/javascript/);

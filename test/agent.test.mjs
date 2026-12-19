@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { join } from 'node:path';
 import { runCodex } from '../lib/agent.mjs';
-import { researchJob } from '../lib/research.mjs';
+import { researchJob } from '../lib/research-job.mjs';
 
 const answer = {answer:'Test'};
 function run(gear='', signal=new AbortController().signal) {

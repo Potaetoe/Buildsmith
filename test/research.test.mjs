@@ -8,7 +8,11 @@ import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
 import {workspace} from '../lib/workspace.mjs';
 import {planData,validatedPlan} from '../lib/upgrades.mjs';
-import {readEvents,publicLink,validateResearch,researchJob,linkKey,runSearch} from '../lib/research.mjs';
+import {validateResearch} from '../lib/research-report.mjs';
+import {researchJob} from '../lib/research-job.mjs';
+import {publicLink,linkKey} from '../lib/source-links.mjs';
+import {runSearch} from '../lib/search-runner.mjs';
+import {readEvents} from '../lib/search-events.mjs';
 import {start} from '../server.mjs';
 import {prepareFixture} from '../test-support/fixture.mjs';
 

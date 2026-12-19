@@ -5,6 +5,36 @@ import {posix} from 'node:path';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
+function dependencies(file) {
+  const imports = read(file).matchAll(/(?:from\s*|import\s*)['"](\.\.?\/[^'"]+)['"]/g);
+  return Array.from(imports, ([,path]) => posix.join(posix.dirname(file),path));
+}
+
+test('module dependencies stay acyclic and offline work never depends on live research', () => {
+  const visited = new Map();
+  function visit(file, chain = []) {
+    if (visited.has(file)) return visited.get(file);
+    assert.ok(!chain.includes(file), [...chain,file].join(' -> '));
+    const reachable = new Set();
+    for (const dependency of dependencies(file)) {
+      if (file.startsWith('public/')) assert.ok(dependency.startsWith('public/'),dependency);
+      reachable.add(dependency);
+      for (const nested of visit(dependency,[...chain,file])) reachable.add(nested);
+    }
+    visited.set(file,reachable);
+    return reachable;
+  }
+  visit('server.mjs');
+  visit('public/app.js');
+  visit('public/tree.js');
+  for (const name of ['codex-install','search-events','source-links','research-records',
+    'news-job','news-report','research-job','research-report','character-import','game-exports']) {
+    const graph = visit('lib/' + name + '.mjs');
+    assert.ok(!graph.has('lib/agent.mjs'), name + ' must work independently of the model runner');
+    assert.ok(!graph.has('lib/workspace.mjs'), name + ' must not import the workspace controller');
+  }
+});
+
 test('the browser entry point loads its actual module imports without starting paid checks', async t => {
   const requests = [];
   const elements = new Map();
@@ -58,9 +88,7 @@ test('the installer includes the complete local module graph and no development 
   // Set iteration visits new dependencies and terminates even for cyclic imports.
   for (const file of modules) {
     assert.ok(packaged.has(file), file + ' is missing from the installer');
-    for (const [, path] of read(file).matchAll(/(?:from\s*|import\s*)['"](\.\.?\/[^'"]+)['"]/g)) {
-      modules.add(posix.join(posix.dirname(file), path));
-    }
+    for (const dependency of dependencies(file)) modules.add(dependency);
   }
   for (const file of packaged) {
     assert.match(file,/^(?:Buildsmith\.exe|server\.mjs|package\.json|README\.md|lib\/(?:starter\.json|[\w-]+\.mjs)|public\/[\w-]+\.(?:js|css|html|svg))$/);

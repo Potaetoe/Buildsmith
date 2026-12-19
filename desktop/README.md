@@ -49,6 +49,19 @@ The packager uses Windows Installer, MakeCab and the Windows .NET compiler. It v
 
 For patch coverage updates, inspect the rendered [official forum](https://pathofexile2.com/community/patch-notes/new) in newest order through the league launch, including any earlier pre-release notes. Compare the complete set of IDs with the independent log. Check original and later staff posts before changing correction pairs. Update the dated inventory and league in `lib/patch-index.mjs` and its tests together. Keep community links as discovery leads. Run `node --test test/patch-index.test.mjs test/news.test.mjs test/design.test.mjs` and a live news search against the current import.
 
+## Module responsibilities
+
+Give each module one reason to change. Import the module that owns a capability directly and keep dependencies one-way. Sharing a function across multiple callers is fine. The distribution tests check for cycles and keep research execution out of parsers, validators and views.
+
+| Change | Where to work |
+| --- | --- |
+| Codex detection or launch | `codex-install.mjs` for availability, `agent.mjs` for execution |
+| Search results | `search-events.mjs` for CLI records, `source-links.mjs` for URL validation |
+| Review or news contract | The matching `-job.mjs` builds input and `-report.mjs` validates output |
+| Character and plan changes | `character-import.mjs`, `build-review.mjs`, `build-ideas.mjs` and `plan-history.mjs` own their respective operations |
+| File generation and placement | `game-exports.mjs` coordinates planner and filter exports, `game-files.mjs` owns placement |
+| Browser workflows | `characters.js` for imports, `checks.js` for searches, `updates.js` for installer actions |
+
 ## Code boundaries
 
 - Keep navigation and native file dialogs in the Windows host. Restrict the WebView to the local app. Open public source links in the default browser. See [Microsoft WebView2 security guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security).

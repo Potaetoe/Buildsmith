@@ -5,6 +5,27 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {workspace} from '../lib/workspace.mjs';
 import {openLibrary} from '../lib/library-store.mjs';
+import {importCharacter,hasPlanEdits} from '../lib/character-import.mjs';
+import {reviewInput} from '../lib/build-review.mjs';
+import {revise} from '../lib/build-profile.mjs';
+
+test('character review uses the imported loadout and current goal after local planning edits', () => {
+  const snapshot = {
+    name:'Private fixture', game:'Path of Exile 2', realm:'poe2',
+    fields:{level:'20', skills:'Perforate'}, warnings:[]
+  };
+  const build = importCharacter(snapshot, undefined, {mode:'new'});
+  assert.equal(hasPlanEdits(build), false);
+  revise(build, {goal:'Improve defence', notes:'Private fixture'}, 'Set goal');
+  assert.equal(hasPlanEdits(build), false);
+  revise(build, {skills:'Eviscerate'}, 'Try another skill');
+  assert.equal(hasPlanEdits(build), true);
+  const review = reviewInput(build, {characterReview:true});
+  assert.equal(review.build.skills, 'Perforate');
+  assert.equal(review.build.goal, 'Improve defence');
+  assert.doesNotMatch(JSON.stringify(review), /Private fixture/);
+  assert.equal(reviewInput(build, {}).build.skills, 'Eviscerate');
+});
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'buildsmith-store-'));
