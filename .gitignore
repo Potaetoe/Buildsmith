@@ -1,0 +1,23 @@
+# Local character library, PoB imports, saved plans and exports
+/data/
+/exports/
+builds.json*
+poe_api_response.json
+Settings.xml
+*.build
+*.filter
+*.log
+.env
+.env.*
+.codex/
+
+# Local dependencies, desktop builds and release packages
+node_modules/
+coverage/
+/Buildsmith.exe
+/desktop/dist/
+/desktop/sdk/
+/dist/
+*.zip
+*.pdb
+*.dll

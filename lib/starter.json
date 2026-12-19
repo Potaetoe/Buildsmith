@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-19T13:40:21.016Z",
+  "build": {
+    "name": "Bleed Duelist",
+    "game": "Path of Exile 2",
+    "patch": "1.0",
+    "className": "Man at Arms",
+    "level": "22",
+    "goal": "Finish the campaign and transition to Eviscerate with Giant’s Blood, dual wielding two-handed weapons.",
+    "skills": "Parry\nBloodied Blade\nPerforate",
+    "rotation": "Parry → Bloodied Blade → Perforate",
+    "gear": "Weapon set 1 — Two-handed weapon\nWeapon set 2 — Dual wield",
+    "passives": "",
+    "notes": "Act 2 · Leveling with bleed."
+  },
+  "searches": 14,
+  "urls": [
+    "https://mobalytics.gg/poe-2/profile/p4wnyhof/builds/1-0-explosive-bleed-master-at-arms-duelist?ws-ngf5-f7d82102-7e77-4a44-ad24-33b67e8ae7bf=activeVariantId%2C1",
+    "https://mobalytics.gg/poe-2/builds/duelist-starter-lowepe",
+    "https://mobalytics.gg/poe-2/profile/cyclon-definitiv/builds/definitiv-guide-to-eviscerate-master-at-arms-1-0?weaponSet=set2",
+    "https://poe2db.tw/us/Skewer",
+    "https://poe2db.tw/us/Eviscerate",
+    "https://poe2db.tw/us/Giants_Blood",
+    "https://poe2db.tw/us/Greentusk"
+  ],
+  "result": {
+    "game": "Path of Exile 2",
+    "patch": "1.0",
+    "answer": "At level 22 in Act 2, keep your bleed combo. Test P4wnyhof’s Skewer opener on your dual-wield set 2 for an extra Weakness. Parry, then hold Bloodied Blade into Perforate with your two-hander on set 1. Keep the shorter combo for ordinary packs.\n\nLowepe levels with bleed Perforate and prioritizes physical sword upgrades. Definitiv tests Eviscerate from level 41 with Greentusk and Engage for Frenzy charges. Keep your current setup until you can repeat that loop on a lone boss. Add Giant’s Blood only when both swords fit your attributes.",
+    "checks": [
+      "Skewer needs a tier 7 skill gem, 24 Strength and 24 Dexterity. Check that set 2 has two swords equipped.",
+      "Compare two attempts on the same boss with the same gear. Use Skewer only on the second attempt and check the extra Weakness and kill time.",
+      "At level 41, check for a tier 11 gem, 41 Strength and 41 Dexterity. Test whether Engage refills Frenzy between Eviscerate uses without kills.",
+      "Before taking Giant’s Blood, check both swords’ adjusted requirements and how much maximum life you lose."
+    ],
+    "changes": {
+      "skills": "Parry\nBloodied Blade\nPerforate\nSkewer",
+      "rotation": "Skewer (set 2) → Parry (set 2) → Hold Bloodied Blade (set 1) → Perforate (set 1)",
+      "gear": "",
+      "passives": "",
+      "notes": "",
+      "goal": ""
+    },
+    "sources": [
+      {
+        "title": "Open Act 2 bosses with Skewer",
+        "author": "P4wnyhof",
+        "patch": "1.0",
+        "stage": "now",
+        "link": "https://mobalytics.gg/poe-2/profile/p4wnyhof/builds/1-0-explosive-bleed-master-at-arms-duelist?ws-ngf5-f7d82102-7e77-4a44-ad24-33b67e8ae7bf=activeVariantId%2C1",
+        "tip": "Use Skewer to inflict Weakness before your bleed sequence on a boss.",
+        "tradeoff": "The extra button is most useful on targets that survive your usual combo."
+      },
+      {
+        "title": "Keep bleed Perforate through the campaign",
+        "author": "Lowepe",
+        "patch": "1.0",
+        "stage": "now",
+        "link": "https://mobalytics.gg/poe-2/builds/duelist-starter-lowepe",
+        "tip": "Upgrade physical sword damage regularly. Bleed Perforate can carry you through the campaign and into early maps.",
+        "tradeoff": "The expensive endgame gear in this guide is optional while leveling."
+      },
+      {
+        "title": "Try Eviscerate before dual two-handers",
+        "author": "Definitiv",
+        "patch": "1.0",
+        "stage": "later",
+        "link": "https://mobalytics.gg/poe-2/profile/cyclon-definitiv/builds/definitiv-guide-to-eviscerate-master-at-arms-1-0?weaponSet=set2",
+        "tip": "Try Greentusk in the off-hand on your swap set with Engage to generate Frenzy charges, then use Eviscerate with your damage swords.",
+        "tradeoff": "The guide’s setup needs Greentusk and level 41. Check charge generation at your own Engage gem level."
+      },
+      {
+        "title": "Dual wielding adds an extra Weakness",
+        "author": "PoE2DB",
+        "patch": "1.0",
+        "stage": "reference",
+        "link": "https://poe2db.tw/us/Skewer",
+        "tip": "At level 22, use Skewer on the dual-wield set to apply a second Weakness.",
+        "tradeoff": "Afterward the enemy is immune to new Weaknesses until you Heavy Stun it."
+      },
+      {
+        "title": "Eviscerate requires Frenzy before each use",
+        "author": "PoE2DB",
+        "patch": "1.0",
+        "stage": "reference",
+        "link": "https://poe2db.tw/us/Eviscerate",
+        "tip": "Eviscerate starts at level 41. Each sword hits separately when dual wielding.",
+        "tradeoff": "You need at least one Frenzy charge to start and cannot gain charges during the skill."
+      },
+      {
+        "title": "Check both swords before allocating Giant’s Blood",
+        "author": "PoE2DB",
+        "patch": "1.0",
+        "stage": "reference",
+        "link": "https://poe2db.tw/us/Giants_Blood",
+        "tip": "Giant’s Blood allows a two-handed sword in each hand.",
+        "tradeoff": "It triples weapon attribute requirements and halves the inherent life gained from Strength."
+      },
+      {
+        "title": "Look for a unique Sanctuary Sword",
+        "author": "PoE2DB",
+        "patch": "1.0",
+        "stage": "reference",
+        "link": "https://poe2db.tw/us/Greentusk",
+        "tip": "Identify unique Sanctuary Swords to check for Greentusk. In the off-hand it lets Engage apply Parried on hit.",
+        "tradeoff": "Greentusk has different main-hand and off-hand effects. Check its placement before testing."
+      }
+    ]
+  }
+}
