@@ -113,6 +113,10 @@ main{overflow-y:auto;min-width:0;min-height:0;scrollbar-gutter:stable;container-
 .section-head>.bar{min-height:var(--control);gap:var(--md)}
 .section-head>.hint{margin-top:var(--sm)}
 .overview,.filter-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space)}
+.guided-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--space)}
+.guided-actions>div{min-width:0}
+.guided .guided-actions p{margin:var(--sm) 0 0}
+.guided>.hint{border-top:1px solid var(--border);padding-top:var(--md)}
 .build-block,.ref,.plan-summary,.pt-layout,.roster-guide,.roster-preview,.empty,.proposal{min-width:0;padding:var(--space);background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);color:var(--body);overflow-wrap:anywhere}
 .ref,.plan-summary{margin:0 0 var(--space)}
 .overview .plan-summary{margin:0}

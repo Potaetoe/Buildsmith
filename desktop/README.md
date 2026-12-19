@@ -2,7 +2,7 @@
 
 Open **Buildsmith** from Start after running the per-user MSI. The host uses a native Windows Forms window with Microsoft Edge WebView2. Its private Node.js process listens only on this PC, on a random port. Closing the window stops that process. Source links you click open in your default browser. Manual file downloads use a Windows Save As dialog.
 
-The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. For compact windows, open **Library** or **Codex** from the top bar. Press Escape to dismiss a drawer. The passive tree responds to the space in its panel.
+The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. For compact windows, open **Library** or **Ask** from the top bar. Press Escape to dismiss a drawer. The passive tree responds to the space in its panel.
 
 ## Requirements
 

@@ -8,6 +8,35 @@ const styles=read('style.css');
 const tokens=styles.match(/:root\s*\{([^}]+)\}/)[1];
 const components=styles.replace(tokens,'')+'\n'+read('tree.css');
 
+test('guided checks work without chat and lead with the answer and evidence',async()=>{
+  const calls=[];
+  const ui=runInNewContext(read('app.js')+`
+    main=chat=render=()=>{};
+    act=async(op,data)=>calls.push({op,...data});
+    ({newsView,overview,action,assistantOpen})`,{
+    URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
+    setInterval(){},clearInterval(){},document:{querySelector:()=>({value:'Draft',scrollIntoView(){}}),addEventListener(){}},
+    matchMedia:()=>({matches:false,addEventListener(){}})
+  });
+  assert.equal(ui.assistantOpen,false);
+  const b={game:'Path of Exile 2',rotation:'',news:{
+    date:'2026-01-01',mode:'impact',verdict:'reported',answer:'Check <this>',answerIds:[0],
+    sources:[{title:'A player test',status:'discovery',link:'https://example.org/test'}],
+    ideas:[{title:'Use a different support',sourceIds:[0],difference:'Missing effect',rule:'Check attributes'}],
+    audit:{posts:[],additional:[],corrections:[],tracked:5,changes:[{kind:'revised',label:'<patch>',link:'https://pathofexile2.com/community/post/1'}]}
+  }};
+  for(const html of [ui.overview(b),ui.newsView(b)]){
+    assert.match(html,/data-value="impact"[^>]*>.*Check my build/);
+    assert.match(html,/data-value="techniques"[^>]*>.*Find a technique/);
+  }
+  const result=ui.newsView(b);
+  for(const label of ['Players report a possible change','Confirm it','Check &lt;this&gt;','Evidence for this answer (1)',
+    'Missing effect','Check attributes','Tracking 5','Revised ·','&lt;patch&gt;'])assert.ok(result.includes(label),label);
+  assert.ok(result.indexOf('Check &lt;this&gt;')<result.indexOf('Patch checklist'));
+  for(const mode of ['impact','techniques','overview'])await ui.action('explore-news',mode);
+  assert.deepEqual(calls.map(c=>[c.op,c.mode,c.confirmCloud]),['impact','techniques','overview'].map(m=>['news',m,true]));
+});
+
 test('news renders source provenance, comparisons and safe plan actions for the matching snapshot',()=>{
   // Keep startup suspended on its first request while rendering the actual tab.
   const render=runInNewContext(read('app.js')+'\nnewsView',{

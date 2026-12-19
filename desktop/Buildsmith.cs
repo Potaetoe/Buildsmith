@@ -286,6 +286,10 @@ internal sealed class Companion : Form
                 string ready = await page.CoreWebView2.ExecuteScriptAsync(
                     "!!(document.querySelector('#side button') && document.querySelector('#main button') && document.querySelector('#agent button'))");
                 if (ready == "true") {
+                    string guided = await page.CoreWebView2.ExecuteScriptAsync(
+                        "['impact','techniques'].every(m => document.querySelector('[data-act=explore-news][data-value='+m+']')?.getBoundingClientRect().width > 0) && document.querySelector('.frame').classList.contains('assistant-closed')");
+                    if (guided != "true") { Error("Guided build checks did not load."); return; }
+                    Console.WriteLine("Both guided build checks are available with chat closed.");
                     if (Launcher.SmokeTree) {
                         string[] steps = {
                             "document.querySelector('[data-act=tab][data-value=tree]')?.click()",

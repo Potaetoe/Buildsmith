@@ -277,3 +277,87 @@ test('corrections require two distinct dated live sources in order after source 
   const r=await exploreNews(fixture);
   assert.deepEqual(r.audit.corrections.filter(x=>!x.checked),[{from:snapshot.posts[1].link,to:snapshot.posts[2].link,topic:'Revised'}]);
 });
+
+test('impact checks separate confirmed releases from community reports and stale or missing evidence',async t=>{
+  const cli=fakeCLI(t);
+  const run=()=>exploreNews(fixture,undefined,graph,undefined,undefined,'impact');
+  Object.assign(cli.result,{verdict:'affected',answerIds:[0],ideas:[]});
+  cli.result.sources[0].summary='Synthetic balance change';
+  const result=await run();
+  assert.equal(result.verdict,'affected');
+  assert.equal(result.lastImpact,result.date);
+  assert.deepEqual(result.answerIds,[0]);
+  assert.match(cli.calls[0].input,/Did a patch affect this build/);
+  assert.match(cli.calls[0].input,/Maxroll/);
+  assert.doesNotMatch(cli.calls[0].input,/HIDDEN-/);
+  cli.result.sources[0].supersededBy='Later update';
+  assert.equal((await run()).verdict,'uncertain');
+  cli.result.answerIds=[1];
+  assert.equal((await run()).verdict,'uncertain');
+  cli.result.verdict='reported';
+  assert.equal((await run()).verdict,'reported');
+  cli.result.answerIds=[88];
+  assert.equal((await run()).verdict,'uncertain');
+  cli.result.answerIds=[0];
+  cli.result.sources[0].supersededBy='';
+  cli.result.verdict='affected';
+  cli.links=[];
+  assert.equal((await run()).verdict,'uncertain');
+  await assert.rejects(exploreNews(fixture,undefined,graph,undefined,undefined,'__proto__'),/supported build check/);
+});
+
+test('technique results need a player source, a concrete difference and an applicable rule',async t=>{
+  const cli=fakeCLI(t);
+  const run=()=>exploreNews(fixture,undefined,graph,undefined,undefined,'techniques');
+  const idea={...sample.ideas[0],origin:'player',sourceIds:[1],difference:'Support is absent',
+    rule:'Requires a compatible weapon',applicability:'now'};
+  Object.assign(cli.result,{ideas:[idea],answerIds:[1],verdict:'techniques-found'});
+  assert.equal((await run()).verdict,'no-match');
+  cli.result.sources[1].status='demonstration';
+  const r=await run();
+  assert.equal(r.verdict,'techniques-found');
+  assert.equal(r.ideas[0].difference,idea.difference);
+  assert.equal(r.ideas[0].rule,idea.rule);
+  assert.match(cli.calls[0].input,/Which practical technique/);
+  for(const invalid of [{applicability:'unknown'},{origin:'experiment'},{difference:''},{rule:''},{sourceIds:[0]},{sourceIds:[1,99]}]){
+    cli.result.ideas=[{...idea,...invalid}];
+    assert.equal((await run()).verdict,'no-match');
+  }
+});
+
+test('guided checks preserve the plan, conversation, and review and forward mirror changes without raw page text',async t=>{
+  const dir=fs.mkdtempSync(join(tmpdir(),'buildsmith-check-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const cli=fakeCLI(t),db=workspace(dir),b=structuredClone(db.read().builds[0]);
+  Object.assign(cli.result,{ideas:[],answerIds:[1],verdict:'reported'});
+  const check=async text=>db.act({id:b.id,version:db.read().version,op:'news',mode:'impact',confirmCloud:true},
+    undefined,undefined,undefined,{indexRequest:async()=>new Response('<section><h3>1.0.0c Hotfix 5</h3><p><a href="https://pathofexile2.com/community/post/15409">Test</a></p>'+text+'</section>')});
+  await check('hidden-content');
+  const result=await check('untrusted-html');
+  const next=result.state.builds[0];
+  assert.equal(next.news.mode,'impact');
+  assert.equal(next.news.audit.changes[0].kind,'revised');
+  assert.match(cli.calls[1].input,/"kind":"revised"/);
+  assert.doesNotMatch(cli.calls[1].input,/fingerprints|hidden-content|untrusted-html/);
+  for(const key of ['treePlan','research','messages','character','notes','history'])assert.deepEqual(next[key],b[key]);
+  assert.equal(result.planUpdate,undefined);
+});
+
+test('other check retains only the answer and its sources on the same setup',async t=>{
+  const cli=fakeCLI(t);
+  const dir=fs.mkdtempSync(join(tmpdir(),'buildsmith-check-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const db=workspace(dir),id=db.read().builds[0].id;
+  const check=async mode=>(await db.act({id,version:db.read().version,op:'news',mode,confirmCloud:true})).state.builds[0].news;
+  Object.assign(cli.result,{answer:'First verdict.',verdict:'reported',answerIds:[1],ideas:[]});
+  await check('impact');
+  Object.assign(cli.result,{answer:'Second verdict.',verdict:'no-match',answerIds:[]});
+  const report=await check('techniques');
+  assert.equal(report.summaries.impact.answer,'First verdict.');
+  assert.deepEqual(report.summaries.impact.answerIds,[0]);
+  assert.equal(report.summaries.impact.sources[0].link,sample.sources[1].link);
+  assert.equal(report.summaries.impact.ideas,undefined);
+  assert.doesNotMatch(cli.calls[1].input,/First verdict/);
+  await db.act({id,version:db.read().version,op:'edit',build:{goal:'Change direction'}});
+  assert.equal((await check('techniques')).summaries,undefined);
+});

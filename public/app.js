@@ -36,7 +36,7 @@ let state, active=localStorage.getItem('active'), section='overview',selected=[]
 let web=true,review=false,requestMode='',lastError='',lastMode='',lastPrompt='',lastCharacterReview=false,filterPreview=null;
 const filterSettings=new Map();
 const overlay=matchMedia('(max-width:1120px)'),compact=matchMedia('(max-width:760px)');
-let assistantOpen=!overlay.matches,libraryOpen=false,preferAssistant=true;
+let assistantOpen=false,libraryOpen=false,preferAssistant=false;
 function syncPanes(){
  const frame=$('.frame');
  const overChat=overlay.matches&&assistantOpen&&Boolean(build());
@@ -47,7 +47,7 @@ function syncPanes(){
  $('#side').inert=overChat;
  for(const t of document.querySelectorAll('[data-act=toggle-agent]')){
    t.setAttribute('aria-controls','agent');t.setAttribute('aria-expanded',String(assistantOpen));
-   t.title=assistantOpen?'Hide Codex':'Show Codex';
+   t.title=assistantOpen?'Close chat':'Ask about this build';
    if(!t.textContent.trim())t.setAttribute('aria-label',t.title);
  }
  const menu=$('#compact [data-act=toggle-library]');
@@ -141,14 +141,15 @@ function newsSource(s){
 function newsIdea(b,idea,index,stale){
  const key=String(index),current=b.character?.fields||b;
  const line=(label,value)=>value?`<p><b>${label}</b> · ${esc(value)}</p>`:'';
- const meta=[idea.origin==='experiment'?'AI experiment':idea.origin==='player'?'Player strategy':'',idea.confidence&&idea.confidence+' confidence',idea.timing];
+ const meta=[{now:'Try now',later:'Plan for later',unknown:'Requirements unconfirmed'}[idea.applicability],
+   idea.origin==='experiment'?'AI experiment':idea.origin==='player'?'Player strategy':'',idea.confidence&&idea.confidence+' confidence',idea.timing];
  const ids=idea.passiveIds||[];
  const canApply=ids.length&&!stale&&b.character;
  const planned=b.treePlan?.ids?.filter(id=>!b.treePlan.base?.includes(id))||[];
  return `<article class="ref idea">
  <div class="block-head">${icon(idea.kind==='replay'?'refresh':'bolt')}<h3>${esc(idea.title)}</h3></div>
  <div class="report-meta">${esc(meta.filter(Boolean).join(' · '))}</div>
- <p>${esc(idea.change)}</p>${line('Why it matters',idea.relevance)}
+ <p>${esc(idea.change)}</p>${line('What’s different',idea.difference)}${line('How it fits PoE2 rules',idea.rule)}${line('Why it matters',idea.relevance)}
  ${line('Gain',idea.gain)}${line('Tradeoff',idea.tradeoff)}
  <details><summary>Compare with my build</summary><div class="idea-compare"><div>
  <h3>${b.character?'Imported character':'Current build'}</h3>
@@ -178,7 +179,11 @@ function patchCoverage(audit){
  const label=url=>audit.posts.find(p=>p.link===url)?.label||'Post '+url.split('/').pop();
  const anchor=url=>link(url,label(url));
  return `<p class="hint">${esc(audit.notice)}</p>
+ ${audit.changes?.length?`<details><summary>New or revised references (${audit.changes.length})</summary>
+ <p>These links changed in the index. Check the original posts before changing your plan.</p>
+ <ul class="lines">${audit.changes.map(c=>`<li>${c.kind==='new'?'New':'Revised'} · ${link(c.link,c.label)}</li>`).join('')}</ul></details>`:''}
  <details><summary>Patch checklist and corrections</summary>
+ ${Number.isInteger(audit.tracked)?`<p>Tracking ${audit.tracked} Waypost summaries. A revised summary is a lead to verify with GGG.</p>`:''}
  <p>${link(audit.forum,'GGG patch forum')} · ${link(audit.discovery,'Waypost index')}
  ${audit.available&&audit.posts.length?' · '+esc(audit.matched)+' matching links':''}</p>
  ${audit.corrections.map(c=>`<p><strong>${c.checked?'Checked '+esc(c.checked):'Codex interpretation'}</strong> · ${anchor(c.from)} → ${anchor(c.to)}<br>${esc(c.topic)}</p>`).join('')}
@@ -187,23 +192,60 @@ function patchCoverage(audit){
  ${audit.additional.length?`<p>Other links from Waypost may include announcements. Verify their contents separately.</p>
  <ul class="lines">${audit.additional.map(url=>`<li>${anchor(url)}</li>`).join('')}</ul>`:''}</details>`;
 }
+const checks={
+ impact:{label:'Check my build',icon:'shield',question:'Did a patch change how my build works?',description:'Check patches and corrections against your skills, gear and passives.',progress:'Comparing patch notes and corrections with your build and saved plan…'},
+ techniques:{label:'Find a technique',icon:'people',question:'What are other players doing that I could use?',description:'Find a player strategy you’re missing and check the requirements.',progress:'Checking Reddit, forums and guides for techniques that fit your build…'},
+ overview:{question:'Explore recent PoE2 news for my build',progress:'Checking league changes, player discoveries and guides…'}
+};
+let newsMode='overview';
+function guidedChecks(b){
+ if(busy||!canFilter(b))return '';
+ return `<section class="ref guided" aria-label="Compare my build">
+ <div class="guided-actions">${['impact','techniques'].map(mode=>{
+   const c=checks[mode];
+   return `<div>${btn('explore-news',c.label,c.icon,'solid full',mode)}<p class="hint">${c.description}</p></div>`;
+ }).join('')}</div>
+ <p class="hint">Each check uses Codex web search with your ${b.character?'PoB2 snapshot':'build'}, goal and saved plan. You choose what to apply.</p>
+ </section>`;
+}
+function importComparison(b){
+ const refresh=b.history?.find(h=>h.reason==='Refreshed from Path of Building 2');
+ if(!refresh||!b.character)return '';
+ const changed=refresh.changed.filter(k=>fields[k]||k==='patch');
+ if(!changed.length)return '';
+ return `<details><summary>Last PoB2 refresh · ${esc(date(refresh.date))} · ${changed.map(k=>fields[k]||'Patch').join(', ')}</summary>
+ <p>These fields changed when the import was saved. Check your current setup in Overview.</p>
+ ${changed.map(k=>`<details><summary>Previous ${esc((fields[k]||'patch').toLowerCase())}</summary><p class="preserve">${esc(refresh.snapshot[k]||'Empty')}</p></details>`).join('')}</details>`;
+}
+function newsAnswer(r){
+ const verdict={affected:'A change affects your build',reported:'Players report a possible change','no-confirmed-impact':'No impact confirmed',uncertain:'The evidence is incomplete',
+   'techniques-found':'A technique to try','no-match':'No matching technique found'}[r.verdict];
+ const cited=(r.answerIds||[]).map(i=>r.sources[i]).filter(Boolean);
+ return `<div role="status"><h3>${esc(verdict||'Research briefing')}</h3></div>
+ ${r.verdict==='reported'?'<p class="stale">This comes from community reports. Confirm it in official notes or test it before changing your build.</p>':''}
+ <p class="preserve">${esc(r.answer)}</p>
+ ${cited.length?`<details><summary>Evidence for this answer (${cited.length})</summary>${cited.map(newsSource).join('')}</details>`:''}`;
+}
 function newsView(b){
  const r=b.news;
  const running=busy&&requestMode==='news';
- const action=running?btn('stop','Stop search','stop'):btn('explore-news','Explore game news','news','solid');
- const head=heading('Game news',action,'One live Codex review checks league changes and player discoveries against your build. You choose what to apply.');
- const status=running?`<div class="notice progress"><span class="spinner"></span><span role="status">Searching for league patch notes, hotfixes, Reddit discussions, guides, videos and player builds.</span><span role="timer" id="news-elapsed"></span></div>`:
+ const action=running?btn('stop','Stop search','stop'):btn('explore-news','Explore game news','news','','overview');
+ const head=heading('Game news',action)+(r&&!running?`<div class="flex wrap">${['impact','techniques'].map(m=>btn('explore-news',checks[m].label,checks[m].icon,'',m)).join('')}</div>`:guidedChecks(b));
+ const status=running?`<div class="notice progress"><span class="spinner"></span><span role="status">${checks[newsMode].progress}</span><span role="timer" id="news-elapsed"></span></div>`:
    lastError&&lastMode==='news'?`<div class="notice failure" role="alert">${esc(lastError)}${r?' Your previous report is still here.':''}</div>`:'';
- if(!r)return head+status+`<div class="empty">${icon('news',32)}<h3>What changed for ${esc(b.className||b.name)}?</h3><p>Find an upgrade to test now or a new way to play. Compare the requirements and tradeoffs before changing your plan.</p></div>`;
+ if(!r)return head+status;
  const stale=r.snapshot!==b.character?.date||r.planDate!==b.treePlan?.date||Object.entries(r.profile||{}).some(([k,v])=>!['name','notes'].includes(k)&&b[k]!==v);
  const known=value=>value&&value!=='unknown';
  const league=[known(r.league)&&r.league,known(r.leagueStart)&&'Started '+r.leagueStart,known(r.currentPatch)&&'Patch '+r.currentPatch].filter(Boolean).join(' · ');
  return head+status+`<section class="ref report"><div class="flex wrap report-meta">${icon('news')}<strong>${esc(league||'News for your build')}</strong><span>${esc(date(r.date))}</span><span>${esc(r.searches)} searches</span></div>
+ <p class="hint">${running||lastError&&lastMode==='news'?'Previous result · ':''}${esc(checks[r.mode]?.label||'Game news')}</p>
  ${stale?'<p class="stale">Your build or plan has changed. Refresh the news before applying more ideas.</p>':''}
+ ${newsAnswer(r)}
+ ${r.mode==='impact'?importComparison(b):''}
+ ${!stale?Object.values(r.summaries||{}).map(s=>`<details><summary>${esc(checks[s.mode].label)} · ${esc(date(s.date))}</summary>${newsAnswer(s)}</details>`).join(''):''}
  ${patchCoverage(r.audit)}
  ${r.coverage?`<details><summary>Research coverage and gaps</summary><p class="hint">${esc(r.coverage)}</p></details>`:''}
  ${r.checks?.length?`<details><summary>What to verify (${r.checks.length})</summary><ul class="lines">${r.checks.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>`:''}
- <details ${r.ideas.length?'':'open'}><summary>Research briefing</summary><p class="preserve">${esc(r.answer)}</p></details>
  ${r.ideas.length?btn('experiment','Create experimental copy','copy'):''}</section>
  ${newsReceipt(b)}${r.ideas.map((idea,i)=>newsIdea(b,idea,i,stale)).join('')}
  <details class="ref"><summary>All news sources (${r.sources.length})</summary>${r.sources.map(newsSource).join('')}</details>`;
@@ -281,7 +323,7 @@ async function checkUpdate(op='check',visible=false){
 }
 function sidebar(){
  const list=state.builds.filter(b=>!b.archived);
- $('#compact').innerHTML=`${btn('toggle-library','Library','book','plain')}<strong>Buildsmith</strong>${build()?btn('toggle-agent','Codex','spark','plain'):''}`;
+ $('#compact').innerHTML=`${btn('toggle-library','Library','book','plain')}<strong>Buildsmith</strong>${build()?btn('toggle-agent','Ask','chat','plain'):''}`;
  $('#side').innerHTML=`<div class="brand"><img src="mark.svg" width="35" height="35" alt="">Buildsmith${btn('close-panes','','close','ghost','','Close library')}</div>
  <div class="nav-wrap">${btn('characters','My characters','people','solid full')}${btn('new','New build','plus','full new-build')}
  <div class="caption spaced">My builds <span>${list.length}</span></div>
@@ -292,7 +334,7 @@ function sidebar(){
  <div class="storage">${icon('refresh',17)}<span id="sync-status" role="status">${esc(syncLabel)}</span></div>`;
 }
 function overview(b){
- const tools=b.character?reviewButton():btn('research','Find player builds','search','solid');
+ const tools=b.character?reviewButton(''):btn('research','Find player builds','search');
  const block=(key,ic,html,cls='')=>`<section class="build-block ${cls}"><div class="block-head">${icon(ic)}<h3>${fields[key]}</h3>
  ${btn('edit','','edit','ghost tiny',key,'Edit '+fields[key].toLowerCase())}</div>${html||btn('edit','Add '+fields[key].toLowerCase(),'plus','plain muted',key)}</section>`;
  const split=b.rotation.split(/\s*(?:→|->|›)\s*/);
@@ -306,7 +348,7 @@ function overview(b){
    if(key==='passives'&&b.character)return `<details class="gear-row"><summary>Show allocations and node details</summary><div class="preserve">${esc(b[key])}</div></details>`;
    return `<div class="preserve">${esc(b[key])}</div>`;
  };
- return heading('Build overview',tools)+`<div class="overview">
+ return heading('Build overview',tools)+guidedChecks(b)+`<div class="overview">
  ${b.character?characterPanel(b):''}
  ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
  ${block('goal','target',paragraph('goal'),'wide goal')}
@@ -545,7 +587,7 @@ function main(installFilter=false){
  $('#main').innerHTML=`<header class="banner">
  <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
  <h1>${esc(b.name)}</h1><div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div>
- <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${btn('toggle-agent','','chat','ghost','',assistantOpen?'Hide Codex':'Show Codex')}</div></header>
+ <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${btn('toggle-agent','Ask','chat','ghost')}</div></header>
  <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
  <div class="canvas">${views[section](b)}</div>`;
  syncPanes();
@@ -567,7 +609,7 @@ function chat(scroll=true) {
  const searching=busy&&['research','news'].includes(requestMode);
  const researchLabel=b.research?reportByline(b.research):'';
  const header=busy?btn('stop',searching?'Stop search':'Stop request','stop','outline full'):btn('research','Find player builds','search','full')+btn('tab','Game news','news','full','news');
- panel.innerHTML=`<header class="top"><h2>${icon('spark',21)}Codex assistant</h2><div class="flex">${btn('chat-settings','','dots','ghost','','Chat settings')}${btn('toggle-agent','','close','ghost','','Hide Codex')}</div></header>
+ panel.innerHTML=`<header class="top"><h2>${icon('chat',21)}Ask about my build</h2><div class="flex">${btn('chat-settings','','dots','ghost','','Chat settings')}${btn('toggle-agent','','close','ghost','','Close chat')}</div></header>
  <div class="engine"><div class="engine-tools">${header}</div>
  <p class="hint">${busy?'You can cancel before the response is saved.':'Chat uses your Codex account and shares build details, recent chat and attached sources.'}</p></div>
  <div id="log" aria-live="polite">
@@ -864,14 +906,14 @@ async function ask(request,mode=web?'research':'codex',sids=selected,characterRe
    }catch{counter.textContent=seconds}
  },2000):null;
  try{
-   if(mode==='news')await act('news',{confirmCloud:true},ctrl.signal);
+   if(mode==='news')await act('news',{mode:newsMode,confirmCloud:true},ctrl.signal);
    else if(researching)await act('research',{request,confirmCloud:true,sourceIds:sids,characterReview,keepDraft:keepDraft(),settings:exportSettings(active)},ctrl.signal);
    else await act('ask',{provider:mode,request,sourceIds:sids,characterReview,confirmCloud:mode==='codex',review:mode==='codex'&&review,confirmReview:mode==='codex'&&review},ctrl.signal);
    success=true;
    if(characterReview&&build().research?.planUpdate)notify(build().research.planUpdate.message);
  }catch(e){
    if(ctrl.signal.aborted)notify('Request stopped.');
-   else lastError=mode==='news'?'News research could not finish. Check your network and Codex sign-in, then try again. '+(e.message||''):e.message||'The request failed. Try again.';
+   else lastError=mode==='news'?'This check couldn’t finish. '+(e.message||'Check the connection and try again.'):e.message||'The request failed. Try again.';
  }finally{
    clearInterval(elapsed);
    busy=null;waiting='';requestMode='';render();
@@ -916,7 +958,9 @@ async function action(a,v) {
     const result=await act(a==='apply-picks'?'applyTreePicks':'undoTreePicks',{settings:exportSettings(b.id)});
     render();notify(result.planUpdate.message);break;
   }
-  case 'explore-news':await ask('Explore recent PoE2 news for my build','news',[]);break;
+  case 'explore-news':
+    newsMode=Object.hasOwn(checks,v)?v:'overview';
+    await ask(checks[newsMode].question,'news',[]);break;
   case 'experiment':
     if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
     await act('experiment');section='news';render(true);notify('Experimental copy created. Your original build is unchanged.');break;
@@ -1007,7 +1051,7 @@ async function action(a,v) {
  <h3>3. Compare and adapt</h3><p>Use Save tip to notes to review a player’s advice before adding it. Sources also accepts Path of Building 2 exports and labeled text. Select a source to compare or copy specific fields. History lets you undo a change.</p>
  <h3>4. Ask Codex</h3><p>Web in chat starts enabled. Turn it off to focus on your own setup and selected sources. Both modes send your build, recent messages and selected source details to OpenAI using your Codex account. Keep private information out of these fields.</p>
  <h3>5. Save game files</h3><p>Save plan writes both the planner and loot filter. Save .build to PoE2 writes the selected allocation. Opening Loot filter or changing either selector writes that filter. Choose each saved version inside PoE2.</p>
- <h3>6. Explore game news</h3><p>Compare discoveries with your build and expand supporting sources to check the evidence. Save an idea to Notes, ask Codex or create a separate experimental copy. Apply to plan adds compatible passives and updates both game files. Undo Codex changes restores the previous plan.</p>
+ <h3>6. Explore game news</h3><p>Choose Check my build for patch impact or Find a technique for new player strategies. Expand the evidence to check sources, use Ask for follow-ups or create an experimental copy. Apply to plan adds compatible passives and updates both game files. Undo Codex changes restores the previous plan.</p>
  <p class="hint">Buildsmith stores planning notes. It cannot control games, simulate damage or validate in-game requirements.</p>
  <p class="hint">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>`);break;
  }
