@@ -7,15 +7,19 @@ Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from 
 1. Use **Buildsmith-Setup-x64.msi** from [GitHub Releases](https://github.com/Potaetoe/Buildsmith/releases/latest) or a local build. Close older copies of Buildsmith, run the installer and open **Buildsmith** from Start. This unsigned Windows x64 build includes Node.js and the WebView2 SDK components. It requires the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). See [desktop setup](https://github.com/Potaetoe/Buildsmith/blob/main/desktop/README.md) for local builds.
 2. If a recent PoB2 character response is available, the character appears automatically. Verify the source date. Otherwise choose **My characters → Open PoB2**. In PoB2 open **Import/Export Build**, authorize with Path of Exile if prompted, choose your league and character and import **Passive Tree and Jewels** and **Items and Skills**.
 3. Return to Buildsmith. Choose **Rescan** and select your character. **Save only** keeps the import local. **Import & update plan** or **Refresh & update plan** saves the import and starts a live review.
-4. From **Overview**, choose **Check my build** or **Find a technique**. Both checks leave your plan alone. For a broader review that can update your saved passive plan automatically, choose **Review & update plan**.
+4. From **Overview**, choose **What changed?** or **What am I missing?**. Both checks leave your plan alone. For a broader review that can update your saved passive plan automatically, choose **Improve my build**.
 
 ## What can I try next?
 
-- **Check my build** compares changes to the game with your imported skills, equipment, passives and goal. Look for the short answer and supporting links. When available, **Last PoB2 refresh** shows fields changed by a local import separately from patch effects. “No impact confirmed” applies only to the evidence found.
-- **Find a technique** looks for something other players do differently. Compare the proposed interaction, PoE2 rule, prerequisites, tradeoff and repeatable test with your setup. Verify requirements in PoB2 and the game. Future options cannot add passive points through this check.
+- **What changed?** compares changes to the game with your imported skills, equipment, passives and goal. Look for the short answer and supporting links. When available, **Last PoB2 refresh** shows fields changed by a local import separately from patch effects. “No impact confirmed” applies only to the evidence found.
+- **What am I missing?** looks for something other players do differently. Compare the proposed interaction, PoE2 rule, prerequisites, tradeoff and repeatable test with your setup. Verify requirements in PoB2 and the game. Future options cannot add passive points through this check.
 - **Compare with my build** shows what would change, the requirements and how to test the idea.
 
-Each check starts one live Codex request with gameplay details, your goal and available plan changes. **Build ideas** displays the latest successful result. Expand the other check’s dated answer to compare results on the same setup without another search. Save ideas you want to keep before starting another check. You can stop a search while it runs.
+Each check starts one live Codex request with gameplay details, the saved rotation, goal, available plan changes and relevant findings. **Discoveries** shows the latest decision. Expand the evidence, test or previous findings for details. You can stop a search while it runs.
+
+Keep your rotation up to date. Describe packs and bosses on separate lines in the order you use skills. Buildsmith reads the saved routine, without watching gameplay. A technique check can find no new interaction. A future idea may resurface when it becomes usable.
+
+Buildsmith keeps up to six dated summaries per search type per build, including useful findings from earlier setups. It favors stronger findings when space runs out. Each check can reuse up to seven summaries and public links as leads. Setup changes flag older results for verification. Earlier reports cannot apply changes. A weaker result alone does not retract a finding. Existing libraries pick up available reports on the next successful check.
 
 ## Install and update
 
@@ -27,7 +31,7 @@ The checksum detects an incomplete or altered download. The installer does not c
 
 ## Review this character
 
-**Check Codex** in the library checks the CLI installation, account status and capabilities without a model call. **Review & update plan** starts one live Codex request. It asks for current player examples, ranked upgrades, a practical test and up to three adjacent passive choices. The report shows the sources and search count. A failed search preserves the previous report.
+**Check Codex** in the library checks the CLI installation, account status and capabilities without a model call. **Improve my build** starts one live Codex request. It asks for current player examples, ranked upgrades, a practical test and up to three adjacent passive choices. The report shows the sources and search count. A failed search preserves the previous report.
 
 Buildsmith checks the suggested IDs against the installed PoB2 tree. Compatible additions are merged into your saved plan without refunding points or changing your imported character. The summary explains what was added, skipped or left unchanged. Unsaved tree edits and conflicting plans are protected. **Apply to plan** can reuse eligible suggestions from a previous live review without a new search. **Undo plan changes** restores the previous allocation while that review still matches the plan. Earlier exports remain on disk.
 
@@ -74,11 +78,11 @@ Outside the tree view, Buildsmith checks PoB2 locally at startup, on focus and a
 
 The app uses PoB2’s existing GGG import. Only authorize inside PoB2. Buildsmith never needs your session cookie, password, PoB2 settings, OAuth token or its own GGG client. The sync process reads the last character response, matching installed tree data and selected builds locally. It can check one XML save within 90 seconds of that response. The class, level, at least four rare item names and 90% of passive IDs must match before it includes the configured PoB2 totals. It stores the character label, source time, equipment, skills, passives and plan on your PC. Keep your library and exports private.
 
-**Review & update plan** sends the imported setup, game, patch, configuration totals when available, warnings, current goal and eligible adjacent nodes. It excludes the character name, source path, account IDs, raw export, personal notes, prior messages and unrelated plans. Sync never starts a paid request.
+**Improve my build** sends the imported setup, game, patch, configuration totals when available, warnings, current goal and eligible adjacent nodes. It excludes the character name, source path, account IDs, raw export, personal notes, prior messages and unrelated plans. Sync never starts a paid request.
 
 ## Explore game news
 
-Choose **Build ideas → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
+Choose **Discoveries → More searches → Explore game news** for a live search based on your imported setup, saved plan and goal. Codex checks league changes, hotfixes and corrections and independently searches guides, Reddit, videos and community databases. The counter shows completed searches and recognizable topics from CLI events. A search can take up to ten minutes. Stop it to keep your last report.
 
 Start with the ideas. Compare the requirements, tradeoffs and test against your character. Expand supporting sources to distinguish releases and announcements from player demonstrations, discoveries and theories. AI experiments are proposals. A matching URL confirms that a link appeared in the search record. Check the page itself for the claim and staff attribution.
 
@@ -88,15 +92,15 @@ Open **Patch checklist and corrections** to compare a fresh search with the [GGG
 
 **Observed** means Codex returned a dated release summary and its search record contained the link. **Cached** means the result came from an earlier same-league report. **Unconfirmed** and **Missing** identify gaps. Even a full match cannot establish every edit, announcement or staff reply. Check **Research coverage and gaps** before relying on an interaction.
 
-Each Build ideas search compares the [Waypost index](https://waypost.gg/poe-2/patch-notes) with the previous successful check. Buildsmith stores fingerprints of versioned summaries locally. New links and revisions give Codex a starting point for searches of Reddit, Maxroll, Mobalytics, community forums and other sources. Waypost receives no character fields, account data or cookies. **Check my build** sends changed leads and the last relevant check date when available. **Find a technique** skips the patch inventory and focuses on one practical interaction. Only **Explore game news** sends previous coverage and the full index. If the index is unavailable, the dated checklist and Codex search still work.
+Each news search compares the [Waypost index](https://waypost.gg/poe-2/patch-notes) with the previous successful check. Buildsmith stores fingerprints of versioned summaries locally. New links and revisions give Codex a starting point for searches of Reddit, Maxroll, Mobalytics, community forums and other sources. Waypost receives no character fields, account data or cookies. **What changed?** sends changed leads and the last relevant check date when available. **What am I missing?** skips the patch inventory and focuses on one practical interaction. Only **Explore game news** sends previous coverage and the full index. If the index is unavailable, the dated checklist and Codex search still work.
 
 Community reports can identify useful techniques and possible patch effects. They cannot confirm an official change. Edits on Waypost may be editorial, and some GGG amendments may never appear there. Buildsmith checks on demand. It does not scrape the forum through WebView2 or start background model requests.
 
 ## Find player builds
 
-Choose a character and click **Find player builds**. No guide link, export, search query or player name is required. Buildsmith uses the signed-in Codex CLI with live web search. It asks for recent player setups, leveling advice, useful interactions, patch conflicts and requirements. It keeps different games and versions separate. Each run is started by you. There is no background polling.
+Select a character and open **Discoveries → More searches → Find player builds**. No guide link, export, search query or player name is required. Buildsmith uses the signed-in Codex CLI with live web search. It asks for recent player setups, leveling advice, useful interactions, patch conflicts and requirements. It keeps different games and versions separate. Each run is started by you. There is no background polling.
 
-**Player builds** groups findings by what to try now, what to save for later and mechanics to check. Open a source link to check the original. **Save tip to notes** proposes an attributed note. A new search updates matching links and retains other saved sources. A warning appears when the active character has changed since the last report.
+**Discoveries** groups findings by what to try now, what to save for later and mechanics to check. Open a source link to check the original. **Save tip to notes** proposes an attributed note. A new search updates matching links and retains other saved sources. A warning appears when the active character has changed since the last report.
 
 **Review starter changes** shows the included suggestion without a new model call. Select the fields you want and choose **Apply selected**. **History** can restore a previous version. **Duplicate build** gives you a separate copy to experiment with.
 
@@ -123,7 +127,7 @@ The web runner requires a completed search event from Codex. When the CLI suppli
 
 ## Interface conventions
 
-All seven sections use one navigation order, shared headings, action styles, keyboard focus, spacing and status colors. Define theme values once in `public/style.css` and reuse them in the tree canvas. Keep the same name for an action in every view. Cover additions in `test/design.test.mjs`.
+All six sections use one navigation order, shared headings, action styles, keyboard focus, spacing and status colors. Define theme values once in `public/style.css` and reuse them in the tree canvas. Keep the same name for an action in every view. Cover additions in `test/design.test.mjs`.
 
 Lay out panels by available space. The library becomes a drawer as the window narrows. Controls wrap, short windows scroll and the tree resizes with its panel and display scale. Test narrow, wide, tall and short windows at multiple scale factors. See [Fluent design tokens](https://fluent2.microsoft.design/design-tokens), [Windows responsive design](https://learn.microsoft.com/en-us/windows/apps/design/layout/responsive-design) and [consistent navigation](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation).
 

@@ -2,7 +2,7 @@ import {esc,fields,icon,btn,date,rows} from './views.js';
 import {staleReport} from './reports.js';
 
 const characterSource=c=>c.fromGame?'GGG via PoB2':c.source==='file'?'PoB2 export':'PoB2 save';
-const reviewNotice=()=>`Codex searches with your imported setup and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
+const reviewNotice=()=>`Codex searches with your imported setup, rotation, previous discoveries and goal, adds valid passives to your plan and saves both PoE2 files. Your character and PoB2 save stay unchanged.`;
 function characterCounts(c){
  return `<div class="character-counts">${[['equipment','Equipped'],['skills','Skill groups'],['passives','Passives']].map(([key,name])=>
   `<span><b>${esc(c.counts[key]??'—')}</b> ${name}</span>`).join('')}</div>`;
@@ -22,7 +22,7 @@ export function characterPanel(b){
  <details><summary>Import details</summary>
  ${characterCounts(c)}
  ${c.pobTotals?'<details class="character-details"><summary>Matched PoB2 configuration</summary><p>'+esc(c.pobTotals)+'</p><small>Verify in-game Spirit and resistances. PoB2 assumptions can differ from your campaign.</small></details>':''}
- ${b.research?.origin==='campaign'&&!staleReport(b)?btn('tab','See campaign research','book','plain','research'):''}
+ ${b.research?.origin==='campaign'&&!staleReport(b)?btn('tab','See discoveries','book','plain','discoveries'):''}
  ${c.source==='pob'?'<p class="hint">'+(c.fromGame?'Reimport in PoB2 to update this character.':'Save over this build in PoB2 to update it here.')+' Review conflicting edits before syncing.</p>':''}
  ${characterDetails(c)}</details></section>`;
 }

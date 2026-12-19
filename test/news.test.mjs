@@ -7,6 +7,8 @@ import {PassThrough} from 'node:stream';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {exploreNews} from '../lib/news.mjs';
+import {reportFrom} from '../lib/news-report.mjs';
+import {newsJob,newsProfile} from '../lib/news-job.mjs';
 import {workspace} from '../lib/workspace.mjs';
 
 const game='Path of Exile 2';
@@ -331,6 +333,52 @@ test('technique results need a player source, a concrete difference and an appli
   }
 });
 
+test('technique checks compare the saved rotation, existing setup and remembered sequences',async t=>{
+  const cli=fakeCLI(t);
+  const b=structuredClone(fixture);
+  b.rotation='Packs: Engage. Bosses: hold Perforate through the last strike, then spend Blood Loss with Rending Dash.';
+  b.character.fields.skills='Perforate (Level 8) + Gouge\nRending Dash (Level 6) + Brutality II\nEngage (Level 9)';
+  const steps=['Perforate','Rending Dash'];
+  const idea={...sample.ideas[0],origin:'player',sourceIds:[1],steps,addition:'',
+    difference:'Unknown rotation',rule:'Spends Blood Loss',applicability:'now',
+    title:'Time the dash',change:'Attack with Perforate to build Blood Loss. Finish with Rending Dash.'};
+  Object.assign(cli.result,{ideas:[idea],answerIds:[1],verdict:'techniques-found'});
+  cli.result.sources[1].status='demonstration';
+  const run=()=>exploreNews(b,undefined,graph,undefined,undefined,'techniques');
+  const duplicate=await run();
+  assert.equal(duplicate.verdict,'no-match');
+  assert.equal(duplicate.reason,'rotation');
+  assert.match(duplicate.answer,/already in your saved rotation/);
+  assert.equal(duplicate.ideas.length,0);
+  const call=cli.calls[0];
+  const input=JSON.parse(call.input.split('\n\n').at(-1));
+  assert.equal(input.build.rotation,b.rotation);
+  assert.doesNotMatch(call.input,/HIDDEN-/);
+  assert.ok(call.schema.properties.ideas.items.required.includes('steps'));
+
+  cli.result.ideas=[{...idea,steps:[],addition:'Brutality II',change:'Link Brutality II to Rending Dash.'}];
+  assert.equal((await run()).reason,'setup');
+  cli.result.ideas=[{...idea,addition:'New Support',change:'Link New Support to Perforate before Rending Dash.'}];
+  const novel=await run();
+  assert.equal(novel.verdict,'techniques-found');
+  assert.deepEqual(novel.ideas[0].steps,steps);
+  assert.equal(novel.ideas[0].addition,'New Support');
+
+  const memory=[{mode:'techniques',current:true,ideas:novel.ideas}];
+  const profile=newsProfile(b,graph);
+  const job=newsJob({mode:'techniques',profile,candidates:[],memory});
+  assert.equal(JSON.parse(job.prompt).memory[0].ideas[0].addition,'New Support');
+  cli.result.ideas[0].title='Try a new link';
+  cli.result.ideas[0].change='Use New Support with Perforate then follow up with Rending Dash.';
+  const replay=()=>reportFrom({result:cli.result,searches:1,urls:new Set()},profile,published,null,{mode:'techniques',memory},{changes:[]});
+  assert.equal(replay().reason,'discovered');
+  memory[0].ideas[0].applicability='later';
+  assert.equal(replay().verdict,'techniques-found');
+  cli.result.ideas=[];
+  cli.result.alreadyUsed=true;
+  assert.equal((await run()).reason,'rotation');
+});
+
 test('guided checks preserve the plan, conversation, and review and forward mirror changes without raw page text',async t=>{
   const dir=fs.mkdtempSync(join(tmpdir(),'buildsmith-check-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -363,7 +411,9 @@ test('other check retains only the answer and its sources on the same setup',asy
   assert.deepEqual(report.summaries.impact.answerIds,[0]);
   assert.equal(report.summaries.impact.sources[0].link,sample.sources[1].link);
   assert.equal(report.summaries.impact.ideas,undefined);
-  assert.doesNotMatch(cli.calls[1].input,/First verdict/);
+  const {memory,...rest}=JSON.parse(cli.calls[1].input.split('\n\n').at(-1));
+  assert.equal(memory[0].answer,'First verdict.');
+  assert.doesNotMatch(JSON.stringify(rest),/First verdict/);
   await db.act({id,version:db.read().version,op:'edit',build:{goal:'Change direction'}});
   assert.equal((await check('techniques')).summaries,undefined);
 });

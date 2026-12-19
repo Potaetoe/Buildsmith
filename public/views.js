@@ -30,7 +30,7 @@ const date=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',
 const kinds={pob:'Path of Building',template:'Build details',link:'Bookmark',note:'Player tip'};
 const canFilter=b=>/^(?:path of exile 2|poe\s?2)$/i.test(b?.game?.trim());
 const heading=(title,tools='',hint='')=>`<header class="section-head"><div class="bar wrap"><h2>${esc(title)}</h2>${tools?`<div class="flex wrap">${tools}</div>`:''}</div>${hint?`<p class="hint">${esc(hint)}</p>`:''}</header>`;
-const reviewButton=(cls='solid')=>btn('review-character','Review & update plan','spark',cls);
+const reviewButton=(cls='solid')=>btn('review-character','Improve my build','spark',cls);
 
 function fileStatus(files){
  if(!files)return '';

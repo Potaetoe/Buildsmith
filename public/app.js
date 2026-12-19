@@ -1,5 +1,5 @@
-import {esc,fields,icon,btn,date,kinds,canFilter,heading,reviewButton,fileStatus,sourceLink,rows} from './views.js';
-import {guidedChecks,newsView,researchView,proposal} from './reports.js';
+import {esc,fields,icon,btn,date,kinds,canFilter,heading,fileStatus,sourceLink,rows} from './views.js';
+import {guidedChecks,discoveries,proposal} from './reports.js';
 import {openCharacters,characterPanel} from './characters.js';
 import {createUpdates} from './updates.js';
 import {createChecks} from './checks.js';
@@ -60,7 +60,7 @@ function planSummary(b,compact=false){
  return `<section class="plan-summary ${compact?'compact':''}">
  <div class="flex plan-label">${icon('tree')}<h3>${changes.length?'Your plan changed':'Passive plan'}</h3>${b.treePlan?.date?`<small>${esc(date(b.treePlan.date))}</small>`:''}</div>
  <p role="status">${esc(title)}</p>
- ${details.length?`<${compact?'details':'div'} class="picks">${compact?`<summary>Review ${details.length} passive choices</summary>`:''}${details.map(p=>`<div><b>${p.name?esc(p.name)+' · ':''}#${esc(p.id)}</b><span>${esc(p.reason)}</span></div>`).join('')}</${compact?'details':'div'}>`:''}
+ ${details.length?`<details class="picks"><summary>${esc(details.map(p=>p.name||'Passive').join(' · '))}</summary>${details.map(p=>`<div><b>${esc(p.name||'Passive')} · #${esc(p.id)}</b><span>${esc(p.reason)}</span></div>`).join('')}</details>`:''}
  ${keepDraft()?'<p class="character-warning">Save or discard your tree edits before changing the saved plan.</p>':''}
  ${actions?`<div class="flex wrap">${actions}</div>`:''}
  ${fileStatus(receipt)}
@@ -106,8 +106,8 @@ const updates=createUpdates({
 const checks=createChecks({
  api,act:(...args)=>act(...args),notify,render:()=>render(),
  settings:()=>exportSettings(active),keepDraft,counter:()=>$('#news-elapsed'),
- show(mode){
-   section=mode;main();
+ show(){
+   section='discoveries';main();
    if(matchMedia('(min-width:791px)').matches)$('#main').scrollTop=0;
    else $('.tabs').scrollIntoView({block:'start'});
  }
@@ -125,7 +125,7 @@ function sidebar(){
  <div class="storage">${icon('refresh',17)}<span id="sync-status" role="status">${esc(syncLabel)}</span></div>`;
 }
 function overview(b){
- const tools=b.character?reviewButton(''):btn('research','Find player builds','search');
+ const tools=canFilter(b)?'':btn('research','Find player builds','search');
  const block=(key,ic,html,cls='')=>`<section class="build-block ${cls}"><div class="block-head">${icon(ic)}<h3>${fields[key]}</h3>
  ${btn('edit','','edit','ghost tiny',key,'Edit '+fields[key].toLowerCase())}</div>${html||btn('edit','Add '+fields[key].toLowerCase(),'plus','plain muted',key)}</section>`;
  const split=b.rotation.split(/\s*(?:→|->|›)\s*/);
@@ -140,8 +140,7 @@ function overview(b){
    return `<div class="preserve">${esc(b[key])}</div>`;
  };
  const edited=b.character&&['level','className','skills','gear','passives'].some(k=>(b.character.fields[k]||'')!==(b[k]||''));
- const hint=b.character?'Review & update plan saves compatible passives and writes the planner and loot filter.':'';
- return heading('Build overview',tools,hint)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy)+`<div class="overview">
+ return heading('Build overview',tools)+(edited?'<p class="character-warning">Your plan differs from the import. Reviews use the imported setup and your current goal.</p>':'')+guidedChecks(b,checks.busy)+`<div class="overview">
  ${b.character?`<div class="wide">${planSummary(b)}</div>`:''}
  ${block('goal','target',paragraph('goal'),'wide goal')}
  ${block('rotation','flow',rotation,'wide')}
@@ -232,8 +231,8 @@ async function showCodex(){
   }
   here.outerHTML='<div class="choices">'+rows({Installation:s.installed?'codex-cli '+s.version:'Unavailable',Login:s.signedIn?'Signed in':'Unconfirmed',Capabilities:s.supported?'Structured reviews supported':'Unconfirmed',Network:s.restricted?'Restricted by host':'No host restriction reported'})+'</div>'+
     messages.map(t=>'<p class="character-warning">'+esc(t)+'</p>').join('')+
-    '<p class="hint">Installation and login checks use no model calls. A live character review uses your Codex account and web search. Only a completed search with usable sources replaces a previous report.</p><div class="actions">'+btn('close','Close','','plain')+btn('codex-status','Recheck','refresh')+
-    (build()?.character&&s.signedIn&&s.supported&&!s.restricted?btn('cli-review','Review & update plan','spark','solid'):'')+'</div>';
+    '<p class="hint">Installation and login checks use no model calls. Improve my build uses Codex with your setup, rotation, goal and discoveries. It saves compatible passives and writes the planner and loot filter.</p><div class="actions">'+btn('close','Close','','plain')+btn('codex-status','Recheck','refresh')+
+    (build()?.character&&s.signedIn&&s.supported&&!s.restricted?btn('cli-review','Improve my build','spark','solid'):'')+'</div>';
  }catch(e){if(here.isConnected)here.textContent=e.message}
 }
 
@@ -338,16 +337,15 @@ function main(installFilter=false){
  syncPanes();
  const b=build();
  if(!b){$('#main').innerHTML=`<div class="empty"><h1>Start a build</h1>${btn('new','New build','plus','solid')} ${btn('archive-list','Restore from archive','archive')}</div>`;return}
- const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['research','Player builds','search'],['news','Build ideas','news'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
+ const tabs=[['overview','Overview','grid'],...(b.character?[['tree','Passive tree','tree']]:[]),['discoveries','Discoveries','search'],...(canFilter(b)?[['filter','Loot filter','filter']]:[]),['sources','Sources','book'],['history','History','hist']];
  const progress=checks.progress();
  const views={overview,tree:()=>`<div id="tree-root"><div id="tree-panel"><p class="hint">Reading your local PoB2 tree.</p></div></div>`,
-  research:b=>researchView(b,{...progress,plan:planSummary(b)}),
-  news:b=>newsView(b,{...progress,files:receiptFor(b)}),
+  discoveries:b=>discoveries(b,{...progress,files:receiptFor(b),plan:planSummary(b)}),
   sources,filter:()=>'<div id="loot-preview"><p class="hint">Preparing filter.</p></div>',history:historyView};
  $('#main').innerHTML=`<header class="banner">
  <div class="intro"><div class="caption">${esc(b.game)}${b.patch?' / '+esc(b.patch):''}</div>
  <h1>${esc(b.name)}</h1><div class="identity">${b.level?`<b>Level ${esc(b.level)}</b>`:''}${b.className?`<span>${esc(b.className)}</span>`:''}</div></div>
- <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${progress.busy&&section!==progress.requestMode?btn('stop','Stop search','stop'):''}</div></header>
+ <div class="flex build-tools">${btn('edit','Edit build','edit')}${btn('options','','dots','ghost','','More build actions')}${progress.busy&&section!=='discoveries'?btn('stop','Stop search','stop'):''}</div></header>
  <nav class="tabs" aria-label="Build sections">${tabs.map(([id,label,ic])=>`<button type="button" data-act="tab" data-value="${id}" ${section===id?'aria-current="page"':''} class="${section===id?'current':''}">${icon(ic,16)}${label}</button>`).join('')}</nav>
  <div class="canvas">${views[section](b)}</div>`;
  syncPanes();
@@ -453,7 +451,7 @@ async function action(a,v) {
     await checks.news(v);break;
   case 'experiment':
     if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
-    await act('experiment');section='news';render(true);notify('Experimental copy created. Your original build is unchanged.');break;
+    await act('experiment');section='discoveries';render(true);notify('Experimental copy created. Your original build is unchanged.');break;
   case 'apply-idea':{
     if(keepDraft())throw new Error('Save or discard your edits in Passive tree first.');
     const index=Number(v);
@@ -527,10 +525,10 @@ async function action(a,v) {
   case 'import':$('#import').click();break;
   case 'help':dialog('How to use Buildsmith',`<h3>1. Start with your character</h3>
  <p>Import a character in Path of Building 2. Buildsmith checks PoB2’s last character response and linked XML saves every few seconds. For the first import of a saved build, choose My characters. If you edit the setup, use Refresh to compare it before syncing. Reviews use the imported setup and your goal. Duplicate a build to experiment separately.</p>
- <h3>2. Review &amp; update plan</h3><p>Codex checks current player builds, ranks upgrades and adds compatible adjacent passives to your saved plan. Review the changes or undo them in Player builds. Find player builds runs a separate advice-only search.</p>
+ <h3>2. Improve my build</h3><p>Codex checks current player builds, ranks upgrades and adds compatible adjacent passives to your saved plan. Review the changes or undo them in Discoveries. Find player builds runs a separate advice-only search.</p>
  <h3>3. Compare and adapt</h3><p>Use Save tip to notes to review a player’s advice before adding it. Sources also accepts Path of Building 2 exports and labeled text. Select a source to compare or copy specific fields. History lets you undo a change.</p>
  <h3>4. Save game files</h3><p>Save plan writes both the planner and loot filter. Save .build to PoE2 writes the selected allocation. Opening Loot filter or changing either selector writes that filter. Choose each saved version inside PoE2.</p>
- <h3>5. Explore game news</h3><p>Choose Check my build for patch impact or Find a technique for new player strategies. Expand the evidence to check sources or create an experimental copy. Apply to plan adds compatible passives and updates both game files. Undo plan changes restores the previous plan.</p>
+ <h3>5. Explore game news</h3><p>Choose What changed? for patch impact or What am I missing? for new player strategies. Expand the evidence to check sources or create an experimental copy. Apply to plan adds compatible passives and updates both game files. Undo plan changes restores the previous plan.</p>
  <p class="hint">Buildsmith stores planning notes. It cannot control games, simulate damage or validate in-game requirements.</p>
  <p class="hint">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>`);break;
  }

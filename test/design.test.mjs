@@ -86,7 +86,7 @@ test('guided checks work without chat and lead with the answer and evidence',asy
   const ui=runInNewContext(controller+`
     main=render=()=>{};
     act=async(op,data)=>calls.push({op,...data});
-    ({newsView,overview,action})`,{
+    ({discoveries,overview,action})`,{
     ...views,...reports,...characters,createChecks,createUpdates,URL,calls,AbortController,fetch:()=>new Promise(()=>{}),localStorage:{getItem(){}},
     setInterval(){},clearInterval(){},document:{querySelector:()=>({value:'Draft',scrollIntoView(){}}),addEventListener(){}},
     matchMedia:()=>({matches:false,addEventListener(){}})
@@ -98,16 +98,43 @@ test('guided checks work without chat and lead with the answer and evidence',asy
     ideas:[{title:'Use a different support',sourceIds:[0],difference:'Missing effect',rule:'Check attributes'}],
     audit:{posts:[],additional:[],corrections:[],tracked:5,changes:[{kind:'revised',label:'<patch>',link:'https://pathofexile2.com/community/post/1'}]}
   }};
-  for(const html of [ui.overview(b),ui.newsView(b)]){
-    assert.match(html,/data-value="impact"[^>]*>.*Check my build/);
-    assert.match(html,/data-value="techniques"[^>]*>.*Find a technique/);
+  for(const html of [ui.overview(b),ui.discoveries(b)]){
+    assert.match(html,/data-value="impact"[^>]*>.*What changed\?/);
+    assert.match(html,/data-value="techniques"[^>]*>.*What am I missing\?/);
   }
-  const result=ui.newsView(b);
+  const result=ui.discoveries(b);
   for(const label of ['Players report a possible change','Confirm it','Check &lt;this&gt;','Evidence for this answer (1)',
     'Missing effect','Check attributes','Tracking 5','Revised ·','&lt;patch&gt;'])assert.ok(result.includes(label),label);
   assert.ok(result.indexOf('Check &lt;this&gt;')<result.indexOf('Patch checklist'));
   for(const mode of ['impact','techniques','overview'])await ui.action('explore-news',mode);
   assert.deepEqual(calls.map(c=>[c.op,c.mode,c.confirmCloud]),['impact','techniques','overview'].map(m=>['news',m,true]));
+});
+
+test('Discoveries preserves older impacts without promoting historical advice to actions',()=>{
+  const b={game:'Path of Exile 2',character:{},news:{
+    mode:'impact',date:'2026-03-03',answer:'Keep your gear.',verdict:'uncertain',ideas:[],sources:[]
+  },discoveries:[
+    {date:'2026-03-03',mode:'impact',answer:'Keep your gear.'},
+    {date:'2026-02-01',mode:'impact',verdict:'affected',answer:'Check <stance>',current:false,
+      sources:[{title:'Archived <source>',link:'javascript:alert(1)'}],ideas:[{title:'Test',change:'Try it',passiveIds:[1]}]}
+  ]};
+  const result=reports.discoveries(b);
+  for(const text of ['Improve my build','rotation','planner and loot filter','An earlier check found an impact',
+    'Previous discoveries (1)','Earlier setup','Check &lt;stance&gt;','Archived &lt;source&gt;'])assert.ok(result.includes(text),text);
+  assert.doesNotMatch(result,/javascript:|apply-idea|<stance>|<source>/);
+  b.discoveries[1].superseded=true;
+  assert.doesNotMatch(reports.discoveries(b),/An earlier check found an impact/);
+  Object.assign(b.news,{mode:'techniques',reason:'rotation',verdict:'no-match'});
+  assert.match(reports.discoveries(b),/Already in your rotation/);
+});
+
+test('Discoveries leads with the latest review and folds the full evidence and previous result',()=>{
+  const b={game:'PoE2',news:{mode:'impact',date:'2026-01-01',answer:'Older result',ideas:[],sources:[]},
+    research:{date:'2026-03-03',answer:'Check lightning resistance.\n\nA long analysis.',sourceIds:[]}};
+  const result=reports.discoveries(b);
+  assert.match(result,/Check lightning resistance\.<\/p><details><summary>Full review<\/summary>/);
+  assert.ok(result.indexOf('A long analysis')<result.indexOf('Older result'));
+  assert.match(result,/What changed\? · [^<]+<\/summary>/);
 });
 
 test('source changes open directly and guided reviews never submit a draft or conversation',async()=>{
@@ -142,7 +169,7 @@ test('source changes open directly and guided reviews never submit a draft or co
 });
 
 test('news renders source provenance, comparisons and safe plan actions for the matching snapshot',()=>{
-  const render=reports.newsView;
+  const render=reports.discoveries;
   const b={character:{date:'import',fields:{skills:'Existing skill'}},news:{
     snapshot:'import',date:'2026-01-01',searches:2,coverage:'Incomplete coverage',
     ideas:[{title:'Test <swap>',origin:'experiment',confidence:'low',sourceIds:[0],
@@ -151,7 +178,7 @@ test('news renders source provenance, comparisons and safe plan actions for the 
   }};
   const html=render(b);
   for(const text of ['AI experiment','low confidence','Player demonstration','Previously reviewed',
-    'Incomplete coverage','Existing skill','Example #5','apply-idea','experiment','save-idea','Compare with my build',
+    'Incomplete coverage','Existing skill','Suggested passives','apply-idea','experiment','save-idea','Compare with my build',
     '&lt;swap&gt;','&lt;img&gt;','href="https://example.org/test"'])assert.ok(html.includes(text),text);
   assert.doesNotMatch(html,/<img>|<swap>/);
   b.news.audit={forum:'https://pathofexile2.com/community/patch-notes/new',discovery:'javascript:alert(1)',
@@ -164,7 +191,7 @@ test('news renders source provenance, comparisons and safe plan actions for the 
   b.news.planUpdate={canUndo:true,names:['Example'],added:[5]};
   const changed=render(b);
   assert.doesNotMatch(changed,/apply-idea/);
-  assert.match(changed,/Added Example #5/);
+  assert.match(changed,/Added Example/);
   assert.match(changed,/undo-picks/);
 });
 

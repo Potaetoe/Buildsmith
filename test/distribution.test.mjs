@@ -74,8 +74,8 @@ test('the browser entry point loads its actual module imports without starting p
   await import('../public/app.js');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(requests, Object.keys(responses));
-  assert.match(querySelector('#main').innerHTML, /Check my build/);
-  assert.match(querySelector('#main').innerHTML, /Find a technique/);
+  assert.match(querySelector('#main').innerHTML, /What changed\?/);
+  assert.match(querySelector('#main').innerHTML, /What am I missing\?/);
 });
 
 test('the installer includes the complete local module graph and no development files', () => {

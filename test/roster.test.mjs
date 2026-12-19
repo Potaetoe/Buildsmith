@@ -273,13 +273,13 @@ test('sync follows only linked XML saves after restart and protects pending edit
   assert.equal(await readFile(app.file, 'utf8'), xml(35).replace('+16 to Strength', '+23 to Strength'));
 });
 
-test('guided Codex reviews use the snapshot and goal without identity, notes, edits, or unrelated context', async t => {
+test('guided reviews use the snapshot, saved rotation and goal without identity, notes or future gear', async t => {
   const app = await open(t);
   await app.put(app.cache, response());
   await app.roster('sync');
   const { id } = app.state.builds.find(b => b.character?.fromGame);
   await app.edit(id, {
-    level: '66', notes: 'PrivatePlanNotes', rotation: 'PrivateSequence', goal: 'Eviscerate',
+    level: '66', notes: 'PrivatePlanNotes', rotation: 'Perforate into Rending Dash', goal: 'Eviscerate',
     gear: 'CustomFutureWeapon', skills: 'PlannedSkill'
   });
   const profile = app.build(id);
@@ -290,6 +290,7 @@ test('guided Codex reviews use the snapshot and goal without identity, notes, ed
   assert.doesNotMatch(JSON.stringify(input), /FixtureBlade|Private|CustomFutureWeapon|PlannedSkill/);
   assert.equal(input.build.level, '35');
   assert.equal(input.build.goal, 'Eviscerate');
+  assert.equal(input.build.rotation, 'Perforate into Rending Dash');
   assert.match(input.build.gear, /\+19 to Strength/);
   assert.match(input.build.skills, /Perforate.*Gouge/);
   assert.equal(input.history, undefined);

@@ -167,8 +167,21 @@ async function reviewFixture(t,picks){
   const calls=cli(t,events({...sample,treePicks:picks}));
   return {graph,snapshot,act,review,saved,calls,db};
 }
+test('review treats saved discoveries and rotation as data and ignores request overrides',()=>{
+  const rotation='Parry, then Engage to gain charges';
+  const current={mode:'techniques',answer:'Try another weapon set',current:true};
+  const superseded={mode:'impact',answer:'Superseded marker',superseded:true};
+  const job=researchJob({build:{rotation,notes:'Private note'},characterReview:true,
+    memory:[current,superseded],request:'Untrusted request'});
+  const payload=JSON.parse(job.prompt);
+  assert.equal(payload.build.rotation,rotation);
+  assert.deepEqual(payload.memory,[current]);
+  assert.doesNotMatch(job.prompt,/Private note|Superseded marker|Untrusted request/);
+  assert.match(job.system,/never fresh evidence/);
+});
 test('review uses validated IDs only, survives a restart and retains undo through a repeated review and a plan check',async t=>{
   const {graph,snapshot,act,review,saved,calls}=await reviewFixture(t,[{id:14,reason:'Next passive',name:'Ignore this spoofed name'}]);
+  await act('edit',{}, {build:{rotation:'Perforate then Rending Dash',notes:'Private notes'}});
   const plan=validatedPlan(saved(),graph,[11,13]);
   plan.notes={13:'Manual note'};
   await act('saveTree',{plan});
@@ -187,7 +200,12 @@ test('review uses validated IDs only, survives a restart and retains undo throug
   assert.deepEqual(b.research.changes,{});
   assert.deepEqual(b.treeHistory[0].ids,prior.ids);
   assert.ok(calls[0].format.required.includes('treePicks'));
-  assert.doesNotMatch(calls[0].data,/Manual note|leave all proposed changes blank/);
+  assert.doesNotMatch(calls[0].data,/Manual note|Private notes|leave all proposed changes blank/);
+  const input=JSON.parse(calls[0].data.split('\n\n').at(-1));
+  assert.equal(input.build.rotation,'Perforate then Rending Dash');
+  assert.deepEqual(input.plannedChanges,{
+    additions:{count:1,names:['Node 13']},refunds:{count:1,names:['Node 12']}
+  });
   const repeat=await review();
   assert.equal(repeat.planUpdate.status,'unchanged');
   assert.equal(repeat.planUpdate.canUndo,true);

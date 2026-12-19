@@ -218,7 +218,7 @@ function mount(root,graph,options){
     if([...next].some(id=>before.has(id)&&!after.has(id)))return 'Refund the dependent nodes first. Removing this passive would break a connection.';
     return '';
   }
-  const nameTag=n=>[n.ascendancy,labels[n.type]||'Passive','#'+n.id].filter(Boolean).join(' · ');
+  const nameTag=n=>[n.ascendancy,labels[n.type]||'Passive'].filter(Boolean).join(' · ');
   function nodeFacts(host,n,isPopup=false){
     const state=status(n.id);
     const header=el('strong','',nodeName(n));
@@ -260,7 +260,7 @@ function mount(root,graph,options){
     const mark=el('span','pt-mark '+classFor(state),({base:'◆',added:'+',removed:'−',unallocated:'○'})[state]);
     if(state==='unallocated')mark.classList.add('muted');
     const text=infoFor(n.id)||nodeStats(n)[0]||labels[n.type]||'Passive';
-    body.append(el('b','',nodeName(n)),el('small','','#'+n.id+' · '+text));
+    body.append(el('b','',nodeName(n)),el('small','',text));
     row.append(mark,body);
     row.title=nodeName(n)+' · '+textFor(state)+' · #'+n.id;
     if(searchResult)row.setAttribute('role','option');
