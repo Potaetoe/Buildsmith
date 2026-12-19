@@ -8,8 +8,8 @@ $target = Join-Path $PSScriptRoot 'sdk'
 $scratch = Join-Path $env:TEMP ('Buildsmith-WebView2-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 $download = Join-Path $scratch 'Microsoft.Web.WebView2.nupkg'
-$members = @('lib/net462/Microsoft.Web.WebView2.Core.dll',
-             'lib/net462/Microsoft.Web.WebView2.WinForms.dll',
+$members = @('lib/net45/Microsoft.Web.WebView2.Core.dll',
+             'lib/net45/Microsoft.Web.WebView2.WinForms.dll',
              'runtimes/win-x64/native/WebView2Loader.dll')
 $previous = [Net.ServicePointManager]::SecurityProtocol
 try {

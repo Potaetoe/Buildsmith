@@ -37,8 +37,8 @@ internal static class Launcher
             Path.Combine(Home, "desktop", "sdk"), office,
             Path.Combine(folder, @".nuget\packages\microsoft.web.webview2", Version)
         }) {
-            bool nuget = Directory.Exists(Path.Combine(baseDir, @"lib\net462"));
-            string managed = nuget ? Path.Combine(baseDir, @"lib\net462") : baseDir;
+            bool nuget = Directory.Exists(Path.Combine(baseDir, @"lib\net45"));
+            string managed = nuget ? Path.Combine(baseDir, @"lib\net45") : baseDir;
             string native = nuget ? Path.Combine(baseDir, @"runtimes\win-x64\native") : baseDir;
             try {
                 if (!File.Exists(Path.Combine(native, "WebView2Loader.dll"))) continue;

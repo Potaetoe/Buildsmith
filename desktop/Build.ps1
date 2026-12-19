@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $managed = @(
     (Join-Path $PSScriptRoot 'sdk'),
     (Join-Path $env:ProgramFiles 'Microsoft Office\root\Office16\ADDINS\Microsoft Power Query for Excel Integrated\bin'),
-    (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.2365.46\lib\net462')
+    (Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.2365.46\lib\net45')
 ) | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'Microsoft.Web.WebView2.WinForms.dll') } | Select-Object -First 1
 if (!$managed) { throw 'Run Setup-WebView2.ps1 first.' }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
