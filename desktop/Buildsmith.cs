@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -14,7 +15,6 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("Buildsmith")]
 [assembly: AssemblyProduct("Buildsmith for Path of Exile 2")]
-[assembly: AssemblyVersion("0.5.0.0")]
 
 internal static class Launcher
 {
@@ -24,6 +24,8 @@ internal static class Launcher
     internal static readonly string Version = "1.0.2365.46";
     internal static string Profile;
     internal static int ExitStatus = 1;
+    internal static string PendingMsi;
+    internal static readonly string Updates = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Buildsmith", "Updates");
     private static readonly string[] Assemblies = { "Microsoft.Web.WebView2.Core", "Microsoft.Web.WebView2.WinForms" };
 
     private static bool FindSdk()
@@ -85,6 +87,17 @@ internal static class Launcher
                 Fail("Unable to start Buildsmith. Check the WebView2 setup in desktop\\README.md.\n" + ex.GetBaseException().Message);
             } finally { mutex.ReleaseMutex(); }
         }
+        // Launch Windows Installer only after closing WebView2 and its local service.
+        if (PendingMsi != null && !Smoke) {
+            try {
+                var exe = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+                Process.Start(new ProcessStartInfo(exe, "/i \"" + PendingMsi + "\" /passive /norestart") {
+                    UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory
+                });
+            } catch {
+                Fail("Windows Installer could not start. Open Buildsmith to retry or download the release from GitHub.");
+            }
+        }
         return ExitStatus;
     }
 
@@ -133,6 +146,8 @@ internal sealed class Companion : Form
     }
 
     private static string NodePath() {
+        var bundled = Path.Combine(Launcher.Home, @"runtime\node.exe");
+        if (File.Exists(bundled)) return bundled;
         var standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"nodejs\node.exe");
         if (File.Exists(standard)) return standard;
         foreach (var path in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')) {
@@ -146,6 +161,27 @@ internal sealed class Companion : Form
         throw new FileNotFoundException("Install Node.js 22 or newer for Windows, then reopen Buildsmith.");
     }
 
+    private void AcceptInstaller(string folder, string expectedHash) {
+        if (Launcher.Smoke || stopping || Launcher.PendingMsi != null) return;
+        try {
+            string file = Path.Combine(Launcher.Updates, folder, "Buildsmith-Setup-x64.msi");
+            foreach (var entry in new [] { Launcher.Updates, Path.GetDirectoryName(file), file }) {
+                if ((File.GetAttributes(entry) & FileAttributes.ReparsePoint) != 0) throw new IOException();
+            }
+            using (var sha = SHA256.Create())
+            using (var stream = File.OpenRead(file)) {
+                if (stream.Length <= 0 || stream.Length > 256L * 1024 * 1024 ||
+                    !String.Equals(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", ""), expectedHash,
+                                   StringComparison.OrdinalIgnoreCase)) throw new IOException();
+            }
+            Launcher.PendingMsi = file;
+            Close();
+        } catch (Exception) {
+            MessageBox.Show(this, "The installer could not be verified. Download it again from the Updates window.",
+                "Buildsmith", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
     private async void Start(object sender, EventArgs e) {
         startupTimer.Start();
         try {
@@ -155,6 +191,7 @@ internal sealed class Companion : Form
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
             info.EnvironmentVariables["BUILDSMITH_DOCUMENTS"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            info.EnvironmentVariables["BUILDSMITH_UPDATES"] = Launcher.Updates;
             if (Launcher.Smoke) {
                 info.EnvironmentVariables["BUILDSMITH_DATA"] = Path.Combine(Launcher.Profile, "test-data");
                 info.EnvironmentVariables["BUILDSMITH_SMOKE"] = "1";
@@ -164,6 +201,12 @@ internal sealed class Companion : Form
             service.OutputDataReceived += (s, args) => {
                 if (args.Data == null) { ready.TrySetException(new Exception("The Buildsmith service closed during startup. Check Node.js 22+ and folder permissions.")); return; }
                 var match = Regex.Match(args.Data, @"^BUILDSMITH_DESKTOP (http://127\.0\.0\.1:[1-9][0-9]{0,4}/desktop/[A-Za-z0-9_-]{16,256})$");
+                var update = Regex.Match(args.Data, @"^BUILDSMITH_UPDATE (Buildsmith-[A-Za-z0-9]{6}) ([a-f0-9]{64})$");
+                if (!Launcher.Smoke && update.Success && !stopping) {
+                    try { BeginInvoke((Action)(() => AcceptInstaller(update.Groups[1].Value, update.Groups[2].Value))); }
+                    catch (InvalidOperationException) { }
+                    return;
+                }
                 Uri start;
                 if (match.Success && Uri.TryCreate(match.Groups[1].Value, UriKind.Absolute, out start)) ready.TrySetResult(start);
             };

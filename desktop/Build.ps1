@@ -62,7 +62,16 @@ try {
     foreach ($image in $images) { $writer.Write([byte[]]$image) }
 } finally { $writer.Dispose() }
 
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$output\Buildsmith.exe" "/win32icon:$icon" "/win32manifest:$PSScriptRoot\app.manifest" "/r:$managed\Microsoft.Web.WebView2.Core.dll" "/r:$managed\Microsoft.Web.WebView2.WinForms.dll" /r:System.Drawing.dll /r:System.Windows.Forms.dll "$PSScriptRoot\Buildsmith.cs"
+# package.json is the version source for the executable, manifest, installer and release.
+$version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\package.json') -Raw | ConvertFrom-Json).version
+if ($version -notmatch '^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,4})$' -or
+    [int]$Matches[1] -gt 255 -or [int]$Matches[2] -gt 255 -or [int]$Matches[3] -gt 65534) {
+    throw 'Expected a major.minor.patch version in the supported range.'
+}
+$manifest = (Get-Content -LiteralPath "$PSScriptRoot\app.manifest" -Raw).Replace('version="0.0.0.0"', ('version="' + $version + '.0"'))
+[IO.File]::WriteAllText("$output\app.manifest", $manifest)
+[IO.File]::WriteAllText("$output\Version.cs", ('[assembly: System.Reflection.AssemblyVersion("' + $version + '.0")]'))
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$output\Buildsmith.exe" "/win32icon:$icon" "/win32manifest:$output\app.manifest" "/r:$managed\Microsoft.Web.WebView2.Core.dll" "/r:$managed\Microsoft.Web.WebView2.WinForms.dll" /r:System.Drawing.dll /r:System.Windows.Forms.dll "$PSScriptRoot\Buildsmith.cs" "$output\Version.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed.' }
 Write-Output "Compiled $output\Buildsmith.exe"
 

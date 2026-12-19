@@ -1,0 +1,113 @@
+name: Windows installer
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    outputs:
+      installer: ${{ steps.upload.outputs.artifact-id }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          architecture: x64
+          package-manager-cache: false
+      - name: Run offline tests
+        run: node --test
+      - name: Ensure WebView2 is available for the desktop smoke tests
+        run: .\desktop\Test-Installed.ps1 -PrepareRuntime
+      - name: Build Windows installer
+        run: |
+          .\desktop\Setup-WebView2.ps1
+          .\desktop\Package.ps1
+      - name: Check installation, upgrade, desktop and uninstall
+        run: .\desktop\Test-Installed.ps1
+      - name: Save tested MSI
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Buildsmith-Windows-x64-${{ github.run_attempt }}
+          path: dist/Buildsmith-Setup-x64.msi
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    needs: windows
+    if: github.repository == 'Potaetoe/Buildsmith' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: buildsmith-stable
+      queue: max
+    steps:
+      # The release runner never checks out the source or runs the installer.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.windows.outputs.installer }}
+          merge-multiple: true
+          path: installer
+      - name: Publish a new stable version from the head of main
+        working-directory: installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          msi=Buildsmith-Setup-x64.msi
+          [[ -s "$msi" && -f "$msi" && ! -L "$msi" ]]
+          sha256sum "$msi" > "$msi.sha256"
+          hash=$(cut -d ' ' -f1 "$msi.sha256")
+          version=$(gh api "$api/contents/package.json?ref=$GITHUB_SHA" --jq '.content' | base64 -d | jq -er '.version')
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          tag="v$version"
+          releases=$(gh api --paginate "$api/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          highest=$(printf '%s\n' "$releases" "$tag" | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+          if [[ "$highest" != "$tag" ]]; then
+            echo "Skipping $tag because $highest is already published."
+            exit 0
+          fi
+          if grep -Fxq "$tag" <<< "$releases"; then
+            # A failed upload must not look like a successful no-op on a rerun.
+            gh api "$api/releases/tags/$tag" | jq -e --arg msi "$msi" '
+              [.assets[] | select(.name == $msi and .state == "uploaded" and
+                (.digest | test("^sha256:[a-f0-9]{64}$")))] | length == 1'
+            echo "$tag already exists. Bump package.json for a new release."
+            exit 0
+          fi
+          # Never attach the current build to a pre-existing or unrelated tag.
+          refs=$(gh api "$api/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "::error::The tag $tag exists without a stable release. Check the tag and any draft before retrying."
+            exit 1
+          fi
+          head=$(gh api "$api/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipping this build."
+            exit 0
+          fi
+          gh release create "$tag" "$msi" "$msi.sha256" --target "$GITHUB_SHA" \
+            --latest --title "Buildsmith $version" \
+            --notes "Run $msi on Windows x64. Close Buildsmith before upgrading. Your existing character library is preserved."
+          gh api "$api/releases/latest" | jq -e --arg tag "$tag" --arg msi "$msi" --arg hash "sha256:$hash" '
+            .tag_name == $tag and .draft == false and .prerelease == false and
+            ([.assets[] | select(.name == $msi and .state == "uploaded" and .digest == $hash)] | length == 1)'

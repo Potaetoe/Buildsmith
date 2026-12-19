@@ -61,6 +61,14 @@ async function open(t) {
   };
 }
 
+test('a normal browser cannot request an installer', async t => {
+  const app=await open(t);
+  const request={op:'install',confirm:true};
+  assert.equal((await app.request('/api/updates',request)).status,'disabled');
+  await app.request('/api/updates',request,{origin:'https://example.com'},403);
+  await app.request('/api/updates',request,{'x-buildsmith':'bad'},403);
+});
+
 test('preview, compare, apply selected fields, reopen and undo without losing the source', async t => {
   const app = await open(t);
   const original = app.build;

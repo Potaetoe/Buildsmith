@@ -1,18 +1,18 @@
 # Buildsmith desktop host
 
-Open **Buildsmith.exe** in the extracted Buildsmith folder. The host uses a native Windows Forms window with Microsoft Edge WebView2. Its private Node.js process listens only on this PC, on a random port. Closing the window stops that process. Source links you click open in your default browser. Downloads use a Windows Save As dialog.
+Open **Buildsmith** from Start after running the per-user MSI. The host uses a native Windows Forms window with Microsoft Edge WebView2. Its private Node.js process listens only on this PC, on a random port. Closing the window stops that process. Source links you click open in your default browser. Manual file downloads use a Windows Save As dialog.
 
 The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. For compact windows, open **Library** or **Codex** from the top bar. Press Escape to dismiss a drawer. The passive tree responds to the space in its panel.
 
 ## Requirements
 
-- Windows x64, .NET Framework 4.8, Node.js 22 or later and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+- Windows x64, .NET Framework 4.8 and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The installer bundles Node.js. Developers need their own x64 Node.js 22 or later.
 - The Microsoft WebView2 wrapper and loader components. The launcher checks its local `desktop\sdk` folder, the desktop Office Power Query installation, then the local NuGet package folder. It reads the installed components in place. No changes are made to Office.
 - WebView2 stores its own window profile in `%LOCALAPPDATA%\Buildsmith\Desktop`. The character library is separate.
 
 ## If Buildsmith reports missing Microsoft components
 
-Open PowerShell in the extracted Buildsmith directory and run the following command.
+For an installed app, repair or reinstall the MSI. To prepare a source checkout, open PowerShell in the Buildsmith repository and run the following command.
 
 ```powershell
 .\desktop\Setup-WebView2.ps1
@@ -31,5 +31,25 @@ $test = Start-Process -FilePath .\Buildsmith.exe -ArgumentList '--smoke-test' -P
 $test.ExitCode
 ```
 
-Exit code 0 means WebView2 rendered the library, character area and agent panels in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the extracted directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
+Exit code 0 means WebView2 rendered the library, character area and agent panels in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
+
+## Package Windows x64
+
+Run from the repository root in Windows PowerShell with the official x64 Node.js distribution. Close any running development copy first.
+
+```powershell
+node --test
+.\desktop\Setup-WebView2.ps1
+.\desktop\Package.ps1
+```
+
+The packager uses Windows Installer, MakeCab and the Windows .NET compiler. It verifies the publishers of Node.js and the SDK DLLs. To build offline, use `-NodeLicense` with the matching Node.js LICENSE file and `-WebView2Directory` with the three signed 1.0.2365.46 components. It tests a clean staging folder, then verifies the embedded cabinet, file hashes, shortcut, install scope and upgrade rules. Find the result in `dist\Buildsmith-Setup-x64.msi`. The stage excludes personal data, test fixtures and the inactive GGG adapter.
+
+## Automatic releases
+
+The Windows workflow runs on pull requests, pushes to main and manual dispatch. A disposable Windows runner installs a synthetic older version, upgrades to the staged installer, checks the Start menu and runs the native smoke tests. It uninstalls the app and checks for leftovers.
+
+For a release, increase the three-part numeric version in `package.json` and merge the tested change to main. Use major and minor numbers up to 255 and a patch number up to 65534. The build derives the launcher, manifest, MSI and release tag from this version. A separate job publishes the tested MSI and SHA-256 file from the current head of main in Potaetoe/Buildsmith. It skips previously released and older versions. Pull requests receive read-only permissions. Preserve published tags and use a new version for corrections.
+
+The installed app checks only the latest stable release in that repository. It accepts the exact `Buildsmith-Setup-x64.msi` asset for a higher version. A matching checksum is required before offering installation and is checked again by the Windows host before closing. Failure leaves the running version available. The automatic check does not require a GitHub account or access to a character.
 

@@ -11,6 +11,7 @@ import {makePlanner,readPlannerIds} from './lib/planner.mjs';
 import {createRoster,defaultInstall} from './lib/roster.mjs';
 import {detectAgents,codexStatus} from './lib/agent.mjs';
 import {filterOptions,generateFilter} from './lib/filter.mjs';
+import {desktopUpdates} from './lib/desktop-updates.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const assets={'/tree.css':'text/css','/tree.js':'text/javascript','/':'text/html','/style.css':'text/css','/app.js':'text/javascript','/ridge.svg':'image/svg+xml','/mark.svg':'image/svg+xml'};
@@ -26,7 +27,7 @@ function plannerFor(b,graph,plan,install,goal){
   return makePlanner(b,{install,ids:[...plan.ids,...(plan.ids.length?graph.offTree:[])],goal,notes:plan.notes});
 }
 
-export async function start({directory=join(root,'data'),port=48173,gameFolder=localGameFolder(),pobFolders,pobInstall=defaultInstall(),desktop=false}={}) {
+export async function start({directory=join(root,'data'),port=48173,gameFolder=localGameFolder(),pobFolders,pobInstall=defaultInstall(),desktop=false,updates}={}) {
   if(desktop&&process.env.BUILDSMITH_SMOKE==='1')gameFolder=null;
   async function exportSaved(result,graph,settings){
     const b=result.state.builds.find(b=>b.id===result.id);
@@ -92,7 +93,7 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
       if(req.method==='GET' && path==='/api/state')return send(200,db.read());
       if(req.method==='GET' && path==='/api/codex-status')return send(200,await codexStatus());
       if(req.method==='GET' && path==='/api/agents')return send(200,await detectAgents({codexOnly:true}));
-      if(req.method!=='POST' || !['/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters','/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner'].includes(path))return send(404,{error:'Unknown endpoint.'});
+      if(req.method!=='POST' || !['/api/updates','/api/preview','/api/action','/api/filter','/api/install-filter','/api/characters','/api/tree','/api/save-tree','/api/planner','/api/install-planner','/api/read-planner'].includes(path))return send(404,{error:'Unknown endpoint.'});
       if(req.headers.origin!==origin || req.headers['content-type']!=='application/json')return send(403,{error:'Use the Buildsmith window.'});
       const chunks=[];let size=0;
       for await(const chunk of req){
@@ -107,6 +108,11 @@ export async function start({directory=join(root,'data'),port=48173,gameFolder=l
         const game=path==='/api/preview'?data.game:path!=='/api/action'?undefined:
           data.op==='new'?data.build?.game:data.op==='import'?data.file?.build?.game:undefined;
         if(game!==undefined && game!=='Path of Exile 2')return send(400,{error:'Choose a Path of Exile 2 build.'});
+      }
+      if(path==='/api/updates'){
+        if(!desktop||!updates||process.env.BUILDSMITH_SMOKE==='1')return send(200,{status:'disabled',message:'Updates are available in the installed Windows app.'});
+        if(busy&&data.op==='install')return send(409,{error:'Finish the current Codex request before installing.'});
+        return send(200,await updates(data));
       }
       if(path==='/api/preview')return send(200,preview(data.game,data));
       if(path==='/api/characters')return send(200,await roster.handle(data,db,ctrl.signal));
@@ -189,7 +195,10 @@ if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).
   }else{
     const local=process.env.LOCALAPPDATA;
     const directory=process.env.BUILDSMITH_DATA||(local?join(local,'Buildsmith','PoE2'):join(root,'data'));
-    start({port:0,directory,desktop:true}).then(({url,server})=>{
+    const version=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version;
+    const updates=process.env.BUILDSMITH_UPDATES&&process.env.BUILDSMITH_SMOKE!=='1'?
+      desktopUpdates({version,directory:process.env.BUILDSMITH_UPDATES}):undefined;
+    start({port:0,directory,desktop:true,updates}).then(({url,server})=>{
       console.log('BUILDSMITH_DESKTOP '+url);
       const stop=()=>{server.closeAllConnections();server.close();process.exit(0)};
       process.stdin.setEncoding('utf8');

@@ -10,7 +10,7 @@ try{
       character:{id:'abcd1234'.repeat(8),name:'TestBlade',class:'Duelist1',level:35,realm:'poe2',league:'Fixture',
        metadata:{version:'1.0.0c'},equipment:[{inventoryId:'Weapon',typeLine:'Greatsword',explicitMods:['+19 to Strength']}],
        skills:[{typeLine:'Perforate',socketedItems:[{typeLine:'Gouge',support:true}]}],passives:{hashes:f.allocations}}}));
-    const r=spawnSync(resolve('Buildsmith.exe'),[arg],{env,encoding:'utf8',windowsHide:true,timeout:42000});
+    const r=spawnSync(resolve(process.env.TEST_HOME||'.','Buildsmith.exe'),[arg],{env,encoding:'utf8',windowsHide:true,timeout:42000});
     console.log(arg,r.status,r.stdout,r.stderr,r.error?.message||'');
     if(r.status!==0)process.exitCode=1;
   }

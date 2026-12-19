@@ -1,13 +1,21 @@
-# Buildsmith 0.5.0 for Windows
+# Buildsmith for Windows
 
 Buildsmith is a Path of Exile 2 desktop companion. Bring in your character from Path of Building 2, describe the build you want and use Codex to turn player research into a playable plan. Investigate changes to the game, compare alternatives and decide what to try next.
 
 ## Start here
 
-1. Extract the complete ZIP. Open **Buildsmith.exe**. Keep the files together. This personal build is unsigned. Windows x64, Node.js 22 or later and Microsoft WebView2 are required. See [desktop setup](desktop/README.md) if the launcher reports a missing component.
+1. Use **Buildsmith-Setup-x64.msi** from [GitHub Releases](https://github.com/Potaetoe/Buildsmith/releases/latest) or a local build. Close older copies of Buildsmith, run the installer and open **Buildsmith** from Start. This unsigned Windows x64 build includes Node.js and the WebView2 SDK components. It requires the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). See [desktop setup](https://github.com/Potaetoe/Buildsmith/blob/main/desktop/README.md) for local builds.
 2. If a recent PoB2 character response is available, the character appears automatically. Verify the source date. Otherwise choose **My characters → Open PoB2**. In PoB2 open **Import/Export Build**, authorize with Path of Exile if prompted, choose your league and character and import **Passive Tree and Jewels** and **Items and Skills**.
 3. Return to Buildsmith. Choose **Rescan** and select your character. **Save only** keeps the import local. **Import & update plan** or **Refresh & update plan** saves the import and starts a live review.
 4. With an existing character, use **Review & update plan**. Check the changes under **Research**, inspect the nodes in **Passive tree** and select the generated planner and filter inside PoE2.
+
+## Install and update
+
+The installer puts Buildsmith in `%LOCALAPPDATA%\Programs\Buildsmith` for the current Windows account. It reuses your existing Buildsmith library, including one created with the ZIP version. Remove the old extracted application folder at your convenience after you verify your builds. Preserve any files you saved there yourself.
+
+Buildsmith checks public GitHub releases at startup and every six hours while open. These requests send no build or account details. Offline checks never block startup. Choose **Check for updates** in the library to see your version and retry. If a newer stable release is available, choose **Download update**. Buildsmith checks the installer size and GitHub's SHA-256 digest before offering **Close & install**. Save your edits first. Open Buildsmith again from Start after Windows Installer finishes.
+
+The checksum detects an incomplete or altered download. The installer does not carry a publisher signature. Updates trust the GitHub repository and its release process. Windows may identify the publisher as unknown. Uninstall from **Settings > Apps > Installed apps**. The installer leaves your library and exported game files in place.
 
 ## Review this character
 
@@ -17,7 +25,7 @@ Buildsmith checks the suggested IDs against the installed PoB2 tree. Compatible 
 
 Choose **Find player builds** for advice without changing your passive plan. A dated campaign guide is distinguished from a live CLI result.
 
-The signed-in Windows account needs access to its normal Codex state directory and network. If a restricted launch reports access denied, open the extracted desktop application directly in your signed-in session. Do not copy access tokens or account files. If the CLI is missing, use the setup link below.
+The signed-in Windows account needs access to its normal Codex state directory and network. If a restricted launch reports access denied, open Buildsmith from Start in your signed-in session. Do not copy access tokens or account files. If the CLI is missing, use the setup link below.
 
 ## Compare passive allocations
 
@@ -66,6 +74,8 @@ Choose **Game news** and **Explore game news** to start a separate live search. 
 
 When there is evidence, the report proposes an upgrade or a new way to replay the build, with a tradeoff and a test. **Save idea to notes** keeps the experiment with its sources. **Ask about this idea** prepares a follow-up for you to send. The news report stays separate from player research and leaves the passive plan and files alone.
 
+**Known limitation in 0.6.0** — A community post classified as an official change can cause the whole news report to be rejected. Use **Find player builds** for guidance from other players. Complete league patch coverage and independent guide or Reddit findings are still pending.
+
 ## Find player builds
 
 Choose a character and click **Find player builds**. No guide link, export, search query or player name is required. Buildsmith uses the signed-in Codex CLI with live web search. It asks for recent player setups, leveling advice, useful interactions, patch conflicts and requirements. It keeps different games and versions separate. Each run is started by you. There is no background polling.
@@ -109,7 +119,7 @@ Lay out panels by available space. Library and Codex become drawers as the windo
 
 Buildsmith stores your library in `%LOCALAPPDATA%\Buildsmith\PoE2\builds.json` and keeps the previous write in `builds.json.bak`. Copy the folder while the application is closed to keep all history and chat. To move an older PoE2 plan, use **Export → Buildsmith backup** in the old version and **Import backup** here. A single-build backup contains the plan and source text. A full folder backup preserves the sync link and chat history.
 
-The library limit is 32 MiB with up to 80 sources, 60 revisions and 30 chat exchanges per build. Character XML and decompressed PoB2 exports are capped at 4 MiB. Run `node --test` in the extracted folder for the regression suite. The tests use simulated CLI responses. Run `node test-support/desktop-check.mjs` on Windows to check the native app, tree and planner preview with a synthetic level 35 character in temporary storage. These checks make no model request or game write. The desktop build steps are in [desktop/README.md](desktop/README.md).
+The library limit is 32 MiB with up to 80 sources, 60 revisions and 30 chat exchanges per build. Character XML and decompressed PoB2 exports are capped at 4 MiB. The [developer instructions](https://github.com/Potaetoe/Buildsmith/blob/main/desktop/README.md) cover the automated tests, packaging and release process.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
