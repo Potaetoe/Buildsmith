@@ -2,7 +2,7 @@
 
 Open **Buildsmith** from Start after running the per-user MSI. The host uses a native Windows Forms window with Microsoft Edge WebView2. Its private Node.js process listens only on this PC, on a random port. Closing the window stops that process. Source links you click open in your default browser. Manual file downloads use a Windows Save As dialog.
 
-The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. For compact windows, open **Library** from the top bar. Press Escape to dismiss a drawer. The passive tree responds to the space in its panel.
+The host uses the current monitor's working area for the initial window and supports per-monitor DPI changes. Open **Library** from the top bar to switch builds or manage backups. Press Escape to dismiss a dialog or the Tools menu. The passive tree responds to the space in its panel.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ $test = Start-Process -FilePath .\Buildsmith.exe -ArgumentList '--smoke-test' -P
 $test.ExitCode
 ```
 
-Exit code 0 means WebView2 rendered the library, character area and the guided checks without a chat interface in a hidden window using temporary data. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to include the tree and planner using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
+Exit code 0 confirms the five step buttons, Review actions and read-only loot filter preview loaded in a hidden WebView2 window. The test closes its local service automatically. Run `node test-support/desktop-check.mjs` from the source directory to exercise the passive tree and both planner preview paths using synthetic PoB2 files. It does not run a paid Codex request or interact with the game.
 
 ## Package Windows x64
 
@@ -61,15 +61,27 @@ Give each module one reason to change. Import the module that owns a capability 
 | Preferences and local coaching | `preferences.mjs`, `experiments.mjs`, `settings.js`, `coach.js` and `equipment.js` |
 | Character and plan changes | `character-import.mjs`, `build-review.mjs`, `build-ideas.mjs` and `plan-history.mjs` own their respective operations |
 | File generation and placement | `game-exports.mjs` coordinates planner and filter exports, `game-files.mjs` owns placement |
-| Browser workflows | `characters.js` for imports, `checks.js` for searches, `updates.js` for installer actions |
+| Guided steps | `navigation.js` defines the order. `workflow.js` mounts only the chosen step. `session.js` owns the selected build and request version. |
+| Character sync | `pob-client.mjs` starts PoB2. `pob-response.mjs` reads the latest response. `pob-saves.mjs` resolves saves. `character-sync.mjs` checks for conflicts. |
+| Manual exports | `game-files.js` lays out the Export step. `planner.js` and `loot-filter.js` own their respective previews. `receipts.js` tracks saved versions. |
+| Editor | `tree-plan.js` owns draft rules. `tree-layout.js` projects node positions. `tree-canvas.js` draws the graph. `tree-controls.js` and `tree-search.js` handle interaction. |
+| Desktop host | `LocalService.cs` runs Node. `Companion.cs` hosts the window. `BrowserPolicy.cs`, `FileDownload.cs` and `UpdateInstaller.cs` isolate browser navigation, saving and update checks. |
 
 ## Code boundaries
 
 - Keep navigation and native file dialogs in the Windows host. Restrict the WebView to the local app. Open public source links in the default browser. See [Microsoft WebView2 security guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security).
-- Keep request validation and cancellation in `server.mjs`. The workspace coordinates plan history and storage. Library reads are detached snapshots. Stage and flush replacements beside their destination and check for external edits before publishing. These checks are optimistic and cannot lock out another writer.
+- Keep request validation and cancellation in `server.mjs`. Dispatch commands in `lib/api.mjs`. The review session owns cancellation and progress for one request. The workspace commits validated commands and maintains the sync index. Library reads are detached snapshots. Stage and flush replacements beside their destination and check for external edits before publishing. These checks are optimistic and cannot lock out another writer.
 - Give each search its own input, output schema, abort signal and event parser. Never resume a prior conversation. Wait for the child’s streams to close before deleting its working directory. See [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive/) and [Node child process events](https://nodejs.org/api/child_process.html#event-close).
-- Keep browser state and commands in `app.js`, shared markup in `views.js` and report rendering in `reports.js`. Pass the current report and display state explicitly. Register new modules in the installer and browser allowlists as appropriate. See [JavaScript modules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules).
+- Wire the application in `app.js`. Keep state in `session.js`, shared markup in `views.js` and report rendering in the `report-*.js` modules. Pass the current report and display state explicitly. Register new modules in the installer and browser allowlists as appropriate. See [JavaScript modules](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules).
 - Use names to describe actions. Comment on constraints, ownership and surprising failure cases. Use JSDoc for public contracts where the types or side effects need explanation. Keep fixtures synthetic and test the behavior that a comment protects. See [Google’s JavaScript style guide](https://google.github.io/styleguide/jsguide.html#formatting-comments).
+
+## Formatting and comments
+
+Use the repository’s `.editorconfig` and `biome.json` for JavaScript and CSS. With Biome 2.5.15 installed, run `biome format lib public server.mjs test test-support desktop/Check-Upgrade.mjs` to check formatting. Use `--write` to apply it. Formatting has no runtime dependency.
+
+- Document JavaScript contracts with `/** … */` JSDoc. Explain inputs or returns when a name cannot convey their meaning. State any file writes, mutations, consent checks or cancellation behaviour that callers need to handle.
+- Use XML `/// <summary>` comments for C# contracts. Use native line comments for implementation constraints in JavaScript, C#, PowerShell and Lua. Keep comments beside the code they explain.
+- Use synthetic fixtures. Check that changing filter options leaves the game directory empty, and that an explicit save uses the selected character and saved plan. Confirm that the installer contains only the runtime modules and allowed assets.
 
 ## Automatic releases
 
@@ -90,11 +102,11 @@ The pre-release Windows job verifies a per-user upgrade, removal of obsolete fil
 
 Each guided action uses one CLI session. Validate candidate sources before dispatching up to three individual trials plus any passive comparison. The ranking module compares each trial against its own baseline and keeps unsupported results out of the ranking. Changing the per-build priority reuses saved results. New active gems run in an isolated socket group to measure mana cost. Trigger timing and boss effects need an in-game check.
 
-The server prepares a local baseline for character checks. `lib/recommendations.mjs` projects numeric stats and saved group names into the guided request and validates the proposed simulation. Only the internal caller can supply a verified passive target or typed support or modifier. The public comparison route accepts the manual controls only. Model output cannot select a file or supply Lua code. The result is saved with the report after the local checks finish.
+The server prepares a local baseline for character checks. `lib/recommendations.mjs` projects numeric stats and saved group names into the guided request. `lib/simulation.mjs` validates each proposed simulation. Only the internal caller can supply a verified passive target or typed support or modifier. The public comparison route accepts the manual controls only. Model output cannot select a file or supply Lua code. The result is saved with the report after the local checks finish.
 
 ## Technique selection
 
-`discovery-plan.mjs` projects prior technique titles, steps, additions and applicability separately from recent evidence. The local comparison can also use older change summaries. `news-report.mjs` validates at most five returned technique candidates before selection. Prefer current ideas and eligible reminders, then observed player links and breadth of supporting sites. This is a relevance heuristic. PoB2 independently ranks the selected changes. No follow-up search is scheduled.
+`discovery-plan.mjs` projects prior technique titles, steps, additions and applicability separately from recent evidence. The local comparison can also use older change summaries. `news-ideas.mjs` validates at most five returned technique candidates before selection. Prefer current ideas and eligible reminders, then observed player links and breadth of supporting sites. This is a relevance heuristic. PoB2 independently ranks the selected changes. No follow-up search is scheduled.
 
 ## Trial isolation
 

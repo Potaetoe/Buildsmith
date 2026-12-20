@@ -1,0 +1,18 @@
+{
+  "files": {
+    "includes": ["server.mjs", "public/**/*.js", "public/**/*.css", "lib/**/*.mjs", "test/**/*.mjs", "test-support/**/*.mjs", "desktop/*.mjs"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110,
+    "lineEnding": "lf"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "none",
+      "arrowParentheses": "asNeeded"
+    }
+  }
+}

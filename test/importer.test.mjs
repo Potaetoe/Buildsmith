@@ -52,10 +52,15 @@ test('XML and compressed PoE 2 exports select the active sets and only enabled g
 });
 
 test('PoE 1 direct skill, gem and slot layout uses only facts present', () => {
-  const xml = '<PathOfBuilding><Build className="Witch" ascendClassName="None"/>' +
+  const xml =
+    '<PathOfBuilding><Build className="Witch" ascendClassName="None"/>' +
     '<Skills><Skill><Gem nameSpec="Arc"/></Skill></Skills>' +
     '<Items><Item id="1">Rarity: NORMAL\nWand</Item><Slot itemId="1" name="Weapon 1"/></Items></PathOfBuilding>';
-  assert.deepEqual(parse(pack(xml), poe).fields, { className: 'Witch', skills: 'Arc', gear: 'Weapon 1 — Wand' });
+  assert.deepEqual(parse(pack(xml), poe).fields, {
+    className: 'Witch',
+    skills: 'Arc',
+    gear: 'Weapon 1 — Wand'
+  });
   assert.throws(() => parse(xml, poe2), /matching game/);
   assert.throws(() => parse(example, poe), /matching game/);
   assert.throws(() => parse(pack(example), wow), /matching game/);
@@ -70,17 +75,25 @@ test('an absent active set never imports gear from another set', () => {
 test('saved PoE 2 build captures equipped rolls, saved totals, gem details and the selected tree', () => {
   const xml = example
     .replace('<Build level=', '<Build mainSocketGroup="2" level=')
-    .replace('className="Duelist"/>', `className="Duelist">
+    .replace(
+      'className="Duelist"/>',
+      `className="Duelist">
       <PlayerStat stat="Life" value="717"/>
       <PlayerStat stat="FireResist" value="-11"/>
       <PlayerStat stat="Secret" value="100"/>
       <PlayerStat stat="Mana" value="Secret"/>
     </Build>
     <Import accountName="Secret" characterName="Secret"/>
-    <Notes>Secret</Notes>`)
+    <Notes>Secret</Notes>`
+    )
     .replace('nameSpec="Perforate"', 'nameSpec="Perforate" note="Secret" level="8" quality="12"')
-    .replace('<Skill enabled="true">', '<Skill removed="true"><Gem nameSpec="Secret"/></Skill><Skill set1="false" enabled="true">')
-    .replace('Item Level: 35', `Unique ID: Secret
+    .replace(
+      '<Skill enabled="true">',
+      '<Skill removed="true"><Gem nameSpec="Secret"/></Skill><Skill set1="false" enabled="true">'
+    )
+    .replace(
+      'Item Level: 35',
+      `Unique ID: Secret
 Item Level: 35
 Note: Secret
 Quality: 20
@@ -91,19 +104,29 @@ Implicits: 1
 Adds 4 to 7 Physical Damage
 {crafted}+17 to Strength
 {custom}Secret
-Source: Secret`)
-    .replace('<ItemSet id="2">', '<ItemSet id="2" weaponSet="2" title="Secret"><Slot name="Weapon 1 Swap" itemId="4" note="Secret" itemPbURL="Secret"/>')
-    .replace('<Item id="3">', `<Item id="4">Rarity: NORMAL
+Source: Secret`
+    )
+    .replace(
+      '<ItemSet id="2">',
+      '<ItemSet id="2" weaponSet="2" title="Secret"><Slot name="Weapon 1 Swap" itemId="4" note="Secret" itemPbURL="Secret"/>'
+    )
+    .replace(
+      '<Item id="3">',
+      `<Item id="4">Rarity: NORMAL
 Longsword</Item>
     <Item id="5">Rarity: MAGIC
 Ruby
 Implicits: 0
 +4% to Fire Resistance</Item>
-    <Item id="3">`)
-    .replace('102, 102,"/>', `102, 102," treeVersion="0_4" title="Secret">
+    <Item id="3">`
+    )
+    .replace(
+      '102, 102,"/>',
+      `102, 102," treeVersion="0_4" title="Secret">
       <WeaponSet2 nodes="102"/>
       <Sockets><Socket nodeId="100" itemId="5"/><Socket nodeId="99" itemId="3"/></Sockets>
-    </Spec>`);
+    </Spec>`
+    );
   const result = saved(xml);
   assert.deepEqual(result, saved(pack(xml)));
   assert.deepEqual(result.counts, { equipment: 3, skills: 2, passives: 3 });
@@ -112,13 +135,29 @@ Implicits: 0
   assert.equal(result.fields.className, 'Duelist / Man at Arms');
   assert.match(result.fields.skills, /Main - Perforate \(level 8, 12% quality\) \+ A & B/);
   assert.match(result.fields.skills, /Bloodied Blade \[off in weapon set 1\]/);
-  for (const text of ['Life 717', 'Fire Resist -11%', 'Weapon 1 (set 2, active)', 'Longsword', 'Greatsword',
-    'Rune: Iron Rune', '18% increased Physical Damage', 'Adds 4 to 7 Physical Damage', '+17 to Strength',
-    'Jewel at node 100', '+4% to Fire Resistance']) {
+  for (const text of [
+    'Life 717',
+    'Fire Resist -11%',
+    'Weapon 1 (set 2, active)',
+    'Longsword',
+    'Greatsword',
+    'Rune: Iron Rune',
+    '18% increased Physical Damage',
+    'Adds 4 to 7 Physical Damage',
+    '+17 to Strength',
+    'Jewel at node 100',
+    '+4% to Fire Resistance'
+  ]) {
     assert.ok(result.fields.gear.includes(text), text);
   }
-  assert.match(result.fields.passives, /3 listed passive node IDs \(tree 0_4\) - 100, 101, 102\nWeapon set 2 only - 102/);
-  assert.doesNotMatch(JSON.stringify(result), /Secret|Spare|Disabled|Hidden|Fake|Inactive set|Unique ID|ModRange/);
+  assert.match(
+    result.fields.passives,
+    /3 listed passive node IDs \(tree 0_4\) - 100, 101, 102\nWeapon set 2 only - 102/
+  );
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /Secret|Spare|Disabled|Hidden|Fake|Inactive set|Unique ID|ModRange/
+  );
   assert.doesNotMatch(parse(xml).fields.gear, /Physical Damage/);
   assert.doesNotMatch(parse(xml).fields.skills, /Secret/);
 });
@@ -161,10 +200,14 @@ test('missing saved data stays absent and differs from an explicitly empty activ
   const absent = saved('<PathOfBuilding2><Build level="22"/></PathOfBuilding2>');
   assert.deepEqual(absent.fields, { level: '22' });
   assert.deepEqual(absent.counts, { equipment: null, skills: null, passives: null });
-  const empty = saved('<PathOfBuilding2><Build/><Skills/><Items/><Tree><Spec nodes=""/></Tree></PathOfBuilding2>');
+  const empty = saved(
+    '<PathOfBuilding2><Build/><Skills/><Items/><Tree><Spec nodes=""/></Tree></PathOfBuilding2>'
+  );
   assert.deepEqual(empty.fields, {});
   assert.deepEqual(empty.counts, { equipment: 0, skills: 0, passives: 0 });
-  const broken = saved(example.replace('activeItemSet="2"', 'activeItemSet="7"').replace('activeSpec="2"', 'activeSpec="7"'));
+  const broken = saved(
+    example.replace('activeItemSet="2"', 'activeItemSet="7"').replace('activeSpec="2"', 'activeSpec="7"')
+  );
   assert.equal(broken.fields.gear, undefined);
   assert.equal(broken.fields.passives, undefined);
   assert.deepEqual(broken.counts, { equipment: null, skills: 2, passives: null });
@@ -172,15 +215,23 @@ test('missing saved data stays absent and differs from an explicitly empty activ
 });
 
 test('saved character parser rejects non-PoB sources, mismatches and oversized expansions', () => {
-  for (const invalid of ['https://example.org', 'Gear: boots', ' ', '<!DOCTYPE x>' + example, example.slice(0, -5)]) {
+  for (const invalid of [
+    'https://example.org',
+    'Gear: boots',
+    ' ',
+    '<!DOCTYPE x>' + example,
+    example.slice(0, -5)
+  ]) {
     assert.throws(() => saved(invalid), /Invalid|Path of Building/);
   }
   assert.throws(() => saved(pack(example), poe), /matching game/);
   assert.throws(() => saved(pack('a'.repeat(4 * 1024 * 1024 + 1))), /4 MiB/);
   assert.throws(() => saved(example.replace('Duelist', 'x'.repeat(12000))), /12,000/);
-  const repeated = example.replace('Greatsword', 'x'.repeat(1200))
+  const repeated = example
+    .replace('Greatsword', 'x'.repeat(1200))
     .replace('<Slot name="Boots" itemId="2"/>', '<Slot name="Weapon 1" itemId="1"/>'.repeat(400))
-    .replace('Perforate', 'x'.repeat(12001)).replace('100, 101', '1'.repeat(12001));
+    .replace('Perforate', 'x'.repeat(12001))
+    .replace('100, 101', '1'.repeat(12001));
   const result = saved(repeated);
   for (const value of Object.values(result.fields)) assert.ok(value.length <= 12000);
   assert.match(result.warnings.join(' '), /12,000/);
@@ -189,9 +240,14 @@ test('saved character parser rejects non-PoB sources, mismatches and oversized e
 });
 
 test('reject malformed, external or excessively complex XML and cap decompression', () => {
-  for (const invalid of [example.slice(0, -3), '<!DOCTYPE data>' + example, '<PathOfBuilding2/>',
-    '<PathOfBuilding2><Build a="1" a="2"/></PathOfBuilding2>', '<X>'.repeat(70),
-    '<PathOfBuilding2><Build className="&#xFFFFFF;"/></PathOfBuilding2>']) {
+  for (const invalid of [
+    example.slice(0, -3),
+    '<!DOCTYPE data>' + example,
+    '<PathOfBuilding2/>',
+    '<PathOfBuilding2><Build a="1" a="2"/></PathOfBuilding2>',
+    '<X>'.repeat(70),
+    '<PathOfBuilding2><Build className="&#xFFFFFF;"/></PathOfBuilding2>'
+  ]) {
     assert.throws(() => parse(invalid), /Invalid|complex/);
   }
   assert.throws(() => parse(pack(example).slice(0, 48)), /unpack/);
@@ -200,7 +256,9 @@ test('reject malformed, external or excessively complex XML and cap decompressio
 });
 
 test('copy only known labels, preserve repeated lines and skip invalid levels', () => {
-  const result = parse('Skills: Leap\nGear: Shield\nSkills: Bash\n__proto__: wrong\nLevel: 10000\nNotes: test: details');
+  const result = parse(
+    'Skills: Leap\nGear: Shield\nSkills: Bash\n__proto__: wrong\nLevel: 10000\nNotes: test: details'
+  );
   assert.equal(result.kind, 'template');
   assert.deepEqual(result.fields, { skills: 'Leap\nBash', gear: 'Shield', notes: 'test: details' });
   assert.equal(result.warnings.length, 1);

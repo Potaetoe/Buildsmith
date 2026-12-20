@@ -13,32 +13,62 @@ const source = { source: 'pob', realm: 'poe2' };
 const account = 'PrivateAccountMarker';
 const rawID = 'abcd1234'.repeat(8);
 const xml = (level = 31, skill = 'Perforate') =>
-  '<PathOfBuilding2><Build className="Duelist" ascendClassName="Man at Arms" level="' + level + '"/>' +
-  '<Import accountName="' + account + '"/><Notes>PrivatePoBNotes</Notes>' +
-  '<Skills><Skill><Gem nameSpec="' + skill + '"/><Gem nameSpec="Gouge"/></Skill></Skills>' +
+  '<PathOfBuilding2><Build className="Duelist" ascendClassName="Man at Arms" level="' +
+  level +
+  '"/>' +
+  '<Import accountName="' +
+  account +
+  '"/><Notes>PrivatePoBNotes</Notes>' +
+  '<Skills><Skill><Gem nameSpec="' +
+  skill +
+  '"/><Gem nameSpec="Gouge"/></Skill></Skills>' +
   '<Items><Item id="1">Rarity: RARE\nMock Edge\nGreatsword\nImplicits: 0\n+16 to Strength</Item>' +
   '<Slot itemId="1" name="Weapon 1"/></Items><Tree><Spec nodes="100,101"/></Tree></PathOfBuilding2>';
 function response(overrides = {}) {
-  return JSON.stringify({ character: {
-    id: rawID, name: 'FixtureBlade', level: 35, class: 'Duelist1', league: 'Fixture', realm: 'poe2',
-    metadata: { version: '1.0.0c' }, account: { name: account },
-    equipment: [{ inventoryId: 'Weapon', typeLine: 'Greatsword', explicitMods: ['+19 to Strength'] }],
-    skills: [{ typeLine: 'Perforate', socketedItems: [{ typeLine: 'Gouge', support: true }] }],
-    passives: { hashes: [1234, 2345] }, ...overrides
-  }});
+  return JSON.stringify({
+    character: {
+      id: rawID,
+      name: 'FixtureBlade',
+      level: 35,
+      class: 'Duelist1',
+      league: 'Fixture',
+      realm: 'poe2',
+      metadata: { version: '1.0.0c' },
+      account: { name: account },
+      equipment: [{ inventoryId: 'Weapon', typeLine: 'Greatsword', explicitMods: ['+19 to Strength'] }],
+      skills: [{ typeLine: 'Perforate', socketedItems: [{ typeLine: 'Gouge', support: true }] }],
+      passives: { hashes: [1234, 2345] },
+      ...overrides
+    }
+  });
 }
 function checkPrivate(data, tempPath) {
   const encoded = JSON.stringify(data);
-  for (const marker of [rawID, account, 'PrivatePoBNotes', '<PathOfBuilding2>', JSON.stringify(tempPath).slice(1,-1)]) {
-    assert.ok(!encoded.includes(marker), 'Raw input, account details and local paths should stay out of the response');
+  for (const marker of [
+    rawID,
+    account,
+    'PrivatePoBNotes',
+    '<PathOfBuilding2>',
+    JSON.stringify(tempPath).slice(1, -1)
+  ]) {
+    assert.ok(
+      !encoded.includes(marker),
+      'Raw input, account details and local paths should stay out of the response'
+    );
   }
 }
 async function open(t) {
   const home = await mkdtemp(join(tmpdir(), 'buildsmith-roster-'));
-  const directory = join(home, 'library'), saves = join(home, 'Builds'), install = join(home, 'PoB2');
+  const directory = join(home, 'library'),
+    saves = join(home, 'Builds'),
+    install = join(home, 'PoB2');
   const cache = join(install, 'poe_api_response.json');
   const file = join(saves, 'League', 'Campaign.xml');
-  let server, origin, token, state, stamp = Date.UTC(2026, 1, 1);
+  let server,
+    origin,
+    token,
+    state,
+    stamp = Date.UTC(2026, 1, 1);
   async function stop() {
     if (server?.listening) await new Promise(resolve => server.close(resolve));
   }
@@ -50,7 +80,7 @@ async function open(t) {
   await mkdir(install);
   async function put(path, text) {
     await writeFile(path, text);
-    const modified = new Date(stamp += 3000);
+    const modified = new Date((stamp += 3000));
     await utimes(path, modified, modified);
   }
   async function request(path, body, rejected = false, overrides = {}) {
@@ -59,7 +89,10 @@ async function open(t) {
     const res = await fetch(origin + '/api/' + path, init);
     const result = await res.json();
     if (rejected) {
-      assert.ok(res.status >= 400 && res.status < 500, 'Expected rejection of ' + body.op + ', got ' + res.status);
+      assert.ok(
+        res.status >= 400 && res.status < 500,
+        'Expected rejection of ' + body.op + ', got ' + res.status
+      );
       assert.ok(result.error);
       assert.deepEqual(await request('state'), state, 'Rejected operation must leave disk state untouched');
     } else {
@@ -71,9 +104,15 @@ async function open(t) {
   async function restart() {
     await stop();
     ({ server, origin } = await start({
-      directory, port: 0, gameFolder: join(home, 'Game'), pobFolders: { poe2: [saves] }, pobInstall: install
+      directory,
+      port: 0,
+      gameFolder: join(home, 'Game'),
+      pobFolders: { poe2: [saves] },
+      pobInstall: install
     }));
-    token = (await (await fetch(origin)).text()).match(/<meta\s+name="buildsmith"\s+content="([a-f0-9]+)"/)?.[1];
+    token = (await (await fetch(origin)).text()).match(
+      /<meta\s+name="buildsmith"\s+content="([a-f0-9]+)"/
+    )?.[1];
     assert.ok(token);
     state = await request('state');
   }
@@ -82,15 +121,32 @@ async function open(t) {
     return request('characters', { op, version: state.version, ...data }, rejected, headers);
   }
   return {
-    home, cache, file, saves, put, restart, request, roster,
-    get state() { return state; },
-    build(id) { return state.builds.find(b => b.id === id); },
-    async list() { return (await roster('list', source)).characters; },
-    preview(key, rejected = false) { return roster('preview', { ...source, key }, rejected); },
+    home,
+    cache,
+    file,
+    saves,
+    put,
+    restart,
+    request,
+    roster,
+    get state() {
+      return state;
+    },
+    build(id) {
+      return state.builds.find(b => b.id === id);
+    },
+    async list() {
+      return (await roster('list', source)).characters;
+    },
+    preview(key, rejected = false) {
+      return roster('preview', { ...source, key }, rejected);
+    },
     save(preview, id, mode = 'new', rejected = false) {
       return roster('import', { id, mode, keepGoal: true, previewId: preview.previewId }, rejected);
     },
-    edit(id, build) { return request('action', { op: 'edit', version: state.version, id, build }); }
+    edit(id, build) {
+      return request('action', { op: 'edit', version: state.version, id, build });
+    }
   };
 }
 
@@ -149,7 +205,8 @@ test('approved preview creates an isolated build, import cannot inject or replay
 });
 
 test('file and code inputs support PoE2 only and cannot masquerade as linked saves', async t => {
-  const app = await open(t), id = app.state.builds[0].id;
+  const app = await open(t),
+    id = app.state.builds[0].id;
   const manual = { source: 'file', realm: 'poe2' };
   for (const text of ['<PathOfBuilding><Build level="20" className="Witch"/></PathOfBuilding>', 'broken!']) {
     await app.roster('preview', { ...manual, text }, true);
@@ -166,7 +223,8 @@ test('file and code inputs support PoE2 only and cannot masquerade as linked sav
 });
 
 test('stale or unrelated saves cannot overwrite builds, explicit refresh preserves planning context', async t => {
-  const app = await open(t), starter = app.state.builds[0].id;
+  const app = await open(t),
+    starter = app.state.builds[0].id;
   await app.put(app.file, xml());
   const key = (await app.list())[0].key;
   const stale = await app.preview(key);
@@ -214,7 +272,8 @@ test('the latest PoB2 game character takes precedence and a replaced cache inval
 });
 
 test('sync identifies PoB2 characters by ID, keeps their plans separate and ignores non-character cache data', async t => {
-  const app = await open(t), before = app.state.builds.length;
+  const app = await open(t),
+    before = app.state.builds.length;
   await app.put(app.cache, response());
   assert.equal((await app.roster('sync')).updated, 1);
   const original = app.state.builds.find(b => b.character?.fromGame);
@@ -236,8 +295,11 @@ test('sync identifies PoB2 characters by ID, keeps their plans separate and igno
   assert.deepEqual(app.build(original.id), updated);
   assert.ok(app.state.builds.some(b => b.character?.fromGame && b.level === '14'));
   const stable = app.state;
-  for (const body of ['{"character":', JSON.stringify({ characters: [JSON.parse(response()).character] }),
-    JSON.stringify({ profile: { name: account } })]) {
+  for (const body of [
+    '{"character":',
+    JSON.stringify({ characters: [JSON.parse(response()).character] }),
+    JSON.stringify({ profile: { name: account } })
+  ]) {
     await app.put(app.cache, body);
     assert.equal((await app.roster('sync')).updated, 0);
     assert.deepEqual(await app.request('state'), stable);
@@ -266,9 +328,17 @@ test('sync follows only linked XML saves after restart and protects pending edit
   const conflict = await app.roster('sync');
   assert.equal(conflict.conflicts, 1);
   assert.equal(app.build(id).gear, 'Planned weapon');
-  const staleReview = await app.request('action', {
-    op: 'research', characterReview: true, confirmCloud: false, version: app.state.version, id
-  }, true);
+  const staleReview = await app.request(
+    'action',
+    {
+      op: 'research',
+      characterReview: true,
+      confirmCloud: false,
+      version: app.state.version,
+      id
+    },
+    true
+  );
   assert.match(staleReview.error, /changed|refresh/i);
   assert.equal(await readFile(app.file, 'utf8'), xml(35).replace('+16 to Strength', '+23 to Strength'));
 });
@@ -279,13 +349,24 @@ test('guided reviews use the snapshot, saved rotation and goal without identity,
   await app.roster('sync');
   const { id } = app.state.builds.find(b => b.character?.fromGame);
   await app.edit(id, {
-    level: '66', notes: 'PrivatePlanNotes', rotation: 'Perforate into Rending Dash', goal: 'Eviscerate',
-    gear: 'CustomFutureWeapon', skills: 'PlannedSkill'
+    level: '66',
+    notes: 'PrivatePlanNotes',
+    rotation: 'Perforate into Rending Dash',
+    goal: 'Eviscerate',
+    gear: 'CustomFutureWeapon',
+    skills: 'PlannedSkill'
   });
   const profile = app.build(id);
-  const context = { ...profile, messages: [{ role: 'user', content: 'PrivateChat' }],
-    sources: [{ id: 'one', title: 'PrivateGuide', text: 'PrivateReference' }] };
-  const input = reviewInput(context, { characterReview: true, sourceIds: ['one'], request: 'PrivateQuestion' });
+  const context = {
+    ...profile,
+    messages: [{ role: 'user', content: 'PrivateChat' }],
+    sources: [{ id: 'one', title: 'PrivateGuide', text: 'PrivateReference' }]
+  };
+  const input = reviewInput(context, {
+    characterReview: true,
+    sourceIds: ['one'],
+    request: 'PrivateQuestion'
+  });
   checkPrivate(input, app.home);
   assert.doesNotMatch(JSON.stringify(input), /FixtureBlade|Private|CustomFutureWeapon|PlannedSkill/);
   assert.equal(input.build.level, '35');
@@ -300,8 +381,12 @@ test('guided reviews use the snapshot, saved rotation and goal without identity,
 test('desktop access requires a one-use launch ticket, session cookie and a separate API token', async t => {
   const home = await mkdtemp(join(tmpdir(), 'buildsmith-desktop-'));
   const { server, origin, url } = await start({
-    directory: join(home, 'library'), port: 0, desktop: true, gameFolder: join(home, 'game'),
-    pobInstall: join(home, 'poe'), pobFolders: { poe2: [join(home, 'saves')] }
+    directory: join(home, 'library'),
+    port: 0,
+    desktop: true,
+    gameFolder: join(home, 'game'),
+    pobInstall: join(home, 'poe'),
+    pobFolders: { poe2: [join(home, 'saves')] }
   });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
@@ -327,69 +412,87 @@ test('desktop access requires a one-use launch ticket, session cookie and a sepa
   assert.equal((await get({ cookie, 'x-buildsmith': token })).status, 200);
 });
 
-
-
 test('campaign report matches actual gear, follows PoE2 level gates and retains the original report on sync', async t => {
-  const app=await open(t);
-  const equipment=[{inventoryId:'Weapon',typeLine:'Two Hand Sword',properties:[
-    {name:'Physical Damage',values:[['80-120',0]]},{name:'Attacks per Second',values:[['1.35',0]]}
-  ]}];
-  await app.put(app.cache,response({equipment}));
-  const first=await app.save(await app.preview((await app.list())[0].key),app.state.builds[0].id);
-  const b=app.build(first.id);
-  assert.match(b.goal,/Eviscerate/);
-  assert.equal(b.research.origin,'campaign');
-  assert.match(b.research.answer,/135\.0 physical weapon DPS/);
-  assert.equal(b.research.sourceIds.length,7);
-  assert.deepEqual(b.research.changes,{});
-  await app.put(app.cache,response({level:41,equipment}));
+  const app = await open(t);
+  const equipment = [
+    {
+      inventoryId: 'Weapon',
+      typeLine: 'Two Hand Sword',
+      properties: [
+        { name: 'Physical Damage', values: [['80-120', 0]] },
+        { name: 'Attacks per Second', values: [['1.35', 0]] }
+      ]
+    }
+  ];
+  await app.put(app.cache, response({ equipment }));
+  const first = await app.save(await app.preview((await app.list())[0].key), app.state.builds[0].id);
+  const b = app.build(first.id);
+  assert.match(b.goal, /Eviscerate/);
+  assert.equal(b.research.origin, 'campaign');
+  assert.match(b.research.answer, /135\.0 physical weapon DPS/);
+  assert.equal(b.research.sourceIds.length, 7);
+  assert.deepEqual(b.research.changes, {});
+  await app.put(app.cache, response({ level: 41, equipment }));
   await app.roster('sync');
-  assert.equal(app.build(first.id).level,'41');
-  assert.equal(app.build(first.id).research.profile.level,'35');
-  await app.put(app.cache,response({id:'other',name:'Other',level:41,equipment}));
-  const second=await app.roster('sync');
-  assert.doesNotMatch(app.build(second.id).goal,/Eviscerate/);
-  assert.equal(app.build(second.id).research,undefined);
+  assert.equal(app.build(first.id).level, '41');
+  assert.equal(app.build(first.id).research.profile.level, '35');
+  await app.put(app.cache, response({ id: 'other', name: 'Other', level: 41, equipment }));
+  const second = await app.roster('sync');
+  assert.doesNotMatch(app.build(second.id).goal, /Eviscerate/);
+  assert.equal(app.build(second.id).research, undefined);
 });
 
-test('a newer copy of one XML does not suppress updates to an older linked build',async t=>{
-  const app=await open(t);
-  await app.put(app.file,xml(31));
-  const [{key}]=await app.list();
-  const old=await app.save(await app.preview(key),app.state.builds[0].id);
-  await app.put(app.file,xml(32));
-  const recent=await app.save(await app.preview(key),old.id);
-  assert.equal(app.build(old.id).level,'31');
-  assert.equal((await app.roster('sync')).updated,1);
-  assert.equal(app.build(old.id).level,'32');
-  assert.equal(app.build(recent.id).level,'32');
+test('a newer copy of one XML does not suppress updates to an older linked build', async t => {
+  const app = await open(t);
+  await app.put(app.file, xml(31));
+  const [{ key }] = await app.list();
+  const old = await app.save(await app.preview(key), app.state.builds[0].id);
+  await app.put(app.file, xml(32));
+  const recent = await app.save(await app.preview(key), old.id);
+  assert.equal(app.build(old.id).level, '31');
+  assert.equal((await app.roster('sync')).updated, 1);
+  assert.equal(app.build(old.id).level, '32');
+  assert.equal(app.build(recent.id).level, '32');
 });
 
-test('missing linked saves are skipped together and can be found again after restart',async t=>{
-  const app=await open(t);
-  const other=join(app.saves,'Other.xml');
-  await app.put(app.file,xml(24));
-  await app.put(other,xml(30));
-  for(const {key} of await app.list())await app.save(await app.preview(key),app.state.builds[0].id);
+test('missing linked saves are skipped together and can be found again after restart', async t => {
+  const app = await open(t);
+  const other = join(app.saves, 'Other.xml');
+  await app.put(app.file, xml(24));
+  await app.put(other, xml(30));
+  for (const { key } of await app.list()) await app.save(await app.preview(key), app.state.builds[0].id);
   await rm(app.file);
   await rm(other);
   await app.restart();
-  assert.equal((await app.roster('sync')).skipped,2);
-  await app.put(app.file,xml(25));
-  await app.put(other,xml(31));
-  const result=await app.roster('sync');
-  assert.equal(result.updated,2);
-  assert.deepEqual(result.state.builds.filter(b=>b.character).map(b=>b.level).sort(),['25','31']);
+  assert.equal((await app.roster('sync')).skipped, 2);
+  await app.put(app.file, xml(25));
+  await app.put(other, xml(31));
+  const result = await app.roster('sync');
+  assert.equal(result.updated, 2);
+  assert.deepEqual(
+    result.state.builds
+      .filter(b => b.character)
+      .map(b => b.level)
+      .sort(),
+    ['25', '31']
+  );
 });
 
-test('settings persist across restarts and reject invalid changes atomically',async t=>{
-  const app=await open(t);
-  const id=app.state.builds[0].id;
-  const act=(options,reject=false,op='configure')=>app.request('action',{op,id,options,version:app.state.version},reject);
-  await act({cloud:false,autoExport:false,gearPriority:'defence',stage:'endgame'});
+test('settings persist across restarts and reject invalid changes atomically', async t => {
+  const app = await open(t);
+  const id = app.state.builds[0].id;
+  const act = (options, reject = false, op = 'configure') =>
+    app.request('action', { op, id, options, version: app.state.version }, reject);
+  await act({ cloud: false, autoExport: false, gearPriority: 'defence', stage: 'endgame' });
   await app.restart();
-  assert.equal(app.state.preferences.cloud,false);
-  assert.equal(app.build(id).preferences.gearPriority,'defence');
-  for(const invalid of [{cloud:true,stage:'unknown'},{autoApply:1},{constructor:'a'},{other:true}])await act(invalid,true);
-  for(const op of ['news','research'])await act({},true,op);
+  assert.equal(app.state.preferences.cloud, false);
+  assert.equal(app.build(id).preferences.gearPriority, 'defence');
+  for (const invalid of [
+    { cloud: true, stage: 'unknown' },
+    { autoApply: 1 },
+    { constructor: 'a' },
+    { other: true }
+  ])
+    await act(invalid, true);
+  for (const op of ['news', 'research']) await act({}, true, op);
 });

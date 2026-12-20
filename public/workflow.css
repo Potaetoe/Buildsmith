@@ -1,0 +1,634 @@
+/* The shell stays compact so the tree, reports and file previews use the full window. */
+.frame {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#side {
+  background: var(--dark);
+  border-bottom: 1px solid var(--border);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+  padding: var(--md) var(--gutter);
+  margin: auto;
+  max-width: 1600px;
+}
+.brand {
+  font: 600 var(--wordmark) / 1 var(--display);
+  color: var(--paper);
+  letter-spacing: -0.03em;
+}
+.game-title,
+.eyebrow,
+.sample-label {
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: var(--caption);
+  font-weight: 600;
+}
+.game-title {
+  border-left: 1px solid var(--fine);
+  padding-left: var(--lg);
+  margin-left: var(--xs);
+  color: var(--muted);
+}
+.sync {
+  margin-left: auto;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sm);
+  font-size: var(--label);
+}
+.sync::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.sync[data-status="on"]::before {
+  background: var(--mint);
+}
+.topbar [data-act="library"] {
+  border-left: 1px solid var(--border);
+  padding-left: var(--lg);
+  border-radius: 0;
+}
+main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  scrollbar-gutter: stable both-edges;
+  background: radial-gradient(ellipse at 50% 0, var(--wash), transparent 78%);
+}
+.canvas,
+.build-context,
+.step-inner {
+  max-width: var(--content);
+  margin-inline: auto;
+  width: calc(100% - 2 * var(--gutter));
+}
+.canvas {
+  padding: var(--xl) 0 var(--xxxl);
+}
+.screen-tree {
+  max-width: 1600px;
+}
+.screen-overview {
+  padding-top: clamp(20px, 4cqw, 48px);
+}
+.screen-overview .snapshot {
+  margin: var(--lg) 0;
+}
+.screen-goal {
+  max-width: 790px;
+}
+.goal-form .step-actions {
+  margin-top: var(--lg);
+}
+.planner-option {
+  margin-bottom: var(--lg);
+}
+.planner-result h3 {
+  margin-top: 0;
+}
+.screen-discoveries > .section-head h2 {
+  font: 400 var(--hero) / 1.15 var(--display);
+  color: var(--paper);
+}
+.screen-discoveries .guided-actions button {
+  font-size: var(--body-size);
+}
+.screen-discoveries .guided {
+  margin-bottom: var(--lg);
+}
+.screen-discoveries .step-actions {
+  margin-top: var(--md);
+}
+.step-bar {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  z-index: 9;
+}
+.step-inner {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 5cqw, 72px);
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1cqw, 18px);
+  flex: 1;
+}
+.steps i {
+  height: 1px;
+  flex: 1;
+  background: var(--fine);
+}
+.steps button {
+  gap: var(--sm);
+  background: none;
+  border: 0;
+  min-height: 76px;
+  color: var(--muted);
+  padding: var(--xs);
+  position: relative;
+}
+.steps button:hover:enabled {
+  background: none;
+  color: var(--text);
+}
+.steps button span {
+  display: grid;
+  place-items: center;
+  width: var(--step);
+  height: var(--step);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  font-size: var(--label);
+}
+.steps button[aria-current] {
+  color: var(--gold);
+}
+.steps button[aria-current] span {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: var(--gold);
+  font-weight: 700;
+}
+.steps button[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--gold);
+}
+.steps button:hover span {
+  border-color: var(--gold);
+}
+.steps button:focus-visible {
+  outline-offset: -2px;
+}
+.tool-menu {
+  position: relative;
+}
+.tool-menu summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+  padding: var(--sm) var(--md);
+  border-radius: var(--corner);
+  border: 1px solid var(--edge);
+  color: var(--body);
+  font-weight: 500;
+}
+.tool-menu summary:hover {
+  background: var(--panel);
+}
+.tool-menu[open] summary {
+  margin: 0;
+  color: var(--gold);
+}
+.tool-menu > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--sm));
+  width: min(210px, 85vw);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  padding: var(--sm);
+  box-shadow: var(--shadow);
+  max-height: 55dvh;
+  overflow: auto;
+}
+.tool-menu button {
+  width: 100%;
+  justify-content: start;
+  gap: var(--md);
+  padding: var(--sm);
+}
+.tool-menu button.current {
+  color: var(--gold);
+}
+.next {
+  flex-direction: row-reverse;
+}
+.build-context {
+  justify-content: start;
+  color: var(--muted);
+  font-size: var(--label);
+  padding-top: var(--lg);
+  gap: var(--md);
+}
+.build-context button:first-child {
+  margin-left: calc(-1 * var(--sm));
+  min-width: 0;
+}
+.build-context button:first-child svg:first-child {
+  color: var(--gold);
+}
+.build-context button:first-child b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.build-context [data-act="options"] {
+  margin-left: auto;
+}
+.step-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--md);
+  border-top: 1px solid var(--border);
+  margin-top: var(--xxl);
+  padding-top: var(--lg);
+  flex-wrap: wrap;
+}
+.step-actions .solid,
+.hero-copy .wrap button:not(.ghost) {
+  padding: var(--md) var(--lg);
+  min-height: 44px;
+}
+.screen-tree .step-actions {
+  margin-top: var(--md);
+  padding-top: var(--md);
+}
+/* The illustration is decorative. The gradient keeps the text readable at every width. */
+.hero {
+  background: var(--night);
+  position: relative;
+  isolation: isolate;
+  padding: var(--feature);
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--frame);
+}
+.hero::before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--night) 27%, transparent 70%),
+    url(/ridge.svg) right center / auto 100% no-repeat;
+}
+.hero-copy {
+  max-width: 57%;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+  color: var(--gold);
+  margin-bottom: var(--md);
+}
+.hero h1,
+.goal-form h1,
+.screen-export h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  color: var(--paper);
+  line-height: 1.15;
+}
+.hero h1 {
+  font-size: var(--headline);
+}
+.hero-copy p {
+  max-width: 48ch;
+}
+.hero-copy p,
+.intro-line,
+.goal-form > p:first-of-type {
+  font-size: var(--subtitle);
+  color: var(--body);
+  margin-top: var(--md);
+}
+.hero-copy .wrap {
+  margin-top: var(--xxl);
+  gap: var(--md);
+}
+.hero-copy button:not(.solid) {
+  background: var(--dark);
+}
+.library-label {
+  margin: var(--xxxl) 0 var(--sm);
+}
+.library-label button {
+  color: var(--muted);
+}
+.saved-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lg);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--xl);
+  margin-top: var(--sm);
+}
+.saved-row .sigil {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--corner);
+  background: var(--tint);
+  border: 1px solid var(--accent-edge);
+  color: var(--gold);
+}
+.saved-row button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.sample-label {
+  color: var(--gold);
+  border: 1px solid var(--accent-edge);
+  padding: 1px var(--sm);
+  border-radius: var(--xs);
+  font-size: var(--caption);
+  letter-spacing: 0.07em;
+  background: var(--tint);
+}
+.saved-row small {
+  display: block;
+  margin-top: var(--xs);
+}
+.build-list {
+  margin-top: var(--lg);
+}
+.profile-fields .preserve,
+.goal-line p {
+  max-height: 220px;
+  overflow: auto;
+}
+.goal-form > p:first-of-type {
+  margin-bottom: var(--lg);
+}
+.presets {
+  display: flex;
+  gap: var(--sm);
+  flex-wrap: wrap;
+  margin-bottom: var(--xxl);
+}
+.presets button {
+  background: var(--panel);
+  font-weight: 500;
+}
+.presets button[aria-pressed="true"] {
+  color: var(--gold);
+  background: var(--tint);
+  border-color: var(--accent-edge);
+}
+.goal-form textarea {
+  background: var(--dark);
+  line-height: 1.55;
+}
+.goal-form .field small {
+  margin-left: var(--xs);
+}
+.game-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--lg);
+  align-items: start;
+  margin-top: var(--xxl);
+}
+.file-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--xxl);
+  min-width: 0;
+}
+.file-card header {
+  display: flex;
+  gap: var(--md);
+  align-items: center;
+  margin-bottom: var(--md);
+  color: var(--gold);
+}
+.file-card header code {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--label);
+}
+.file-card p {
+  color: var(--body);
+  margin-bottom: var(--lg);
+}
+.file-card p.character-warning {
+  color: var(--gold);
+}
+.file-card small {
+  display: block;
+  border-top: 1px solid var(--border);
+  padding-top: var(--lg);
+  margin-top: var(--xl);
+}
+.file-card .filter-code {
+  border: 0;
+  padding: 0;
+  margin-bottom: var(--xl);
+}
+.file-card .priorities {
+  margin: var(--lg) 0;
+}
+.file-card .priorities li {
+  display: block;
+}
+.file-card .marker {
+  display: flex;
+  margin-bottom: var(--xs);
+}
+.file-card .file-row p {
+  margin: var(--xs) 0;
+}
+.empty .flex {
+  margin-top: var(--lg);
+  justify-content: center;
+}
+@container (max-width: 890px) {
+  .step-inner {
+    gap: var(--lg);
+  }
+  .steps {
+    gap: var(--xs);
+  }
+  .steps button {
+    font-size: var(--label);
+    gap: var(--xs);
+  }
+  .hero::before {
+    background:
+      linear-gradient(90deg, var(--night) 31%, transparent 80%),
+      url(/ridge.svg) 70% center / auto 100% no-repeat;
+  }
+  .hero-copy {
+    max-width: 63%;
+  }
+}
+@container (max-width: 720px) {
+  .steps button {
+    flex-direction: column;
+    font-size: var(--caption);
+    min-height: 68px;
+    padding: var(--xs) 0;
+  }
+  .steps i {
+    margin-bottom: var(--xl);
+  }
+  .tool-menu summary {
+    padding: var(--sm);
+    gap: var(--xs);
+    font-size: var(--caption);
+  }
+  .tool-menu summary svg:first-child {
+    display: none;
+  }
+  .hero-copy {
+    max-width: 78%;
+  }
+  .hero::before {
+    opacity: 0.45;
+    background-position: right center;
+  }
+  .saved-row,
+  .file-card {
+    padding: var(--lg);
+  }
+}
+@container (max-width: 520px) {
+  .step-inner {
+    gap: var(--xs);
+    flex-wrap: wrap;
+  }
+  .steps {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .steps button {
+    min-width: 0;
+  }
+  .tool-menu {
+    margin: 0 0 var(--sm) auto;
+  }
+  .tool-menu summary {
+    padding: var(--xs) var(--sm);
+  }
+  .hero-copy {
+    max-width: 100%;
+  }
+  .hero::before {
+    opacity: 0.22;
+  }
+  .saved-row {
+    gap: var(--md);
+    flex-wrap: wrap;
+  }
+  .saved-row .sigil {
+    display: none;
+  }
+  .saved-row .flex {
+    gap: var(--xs);
+  }
+  .hero-copy .wrap button:not(.ghost) {
+    padding: var(--sm) var(--md);
+  }
+  .game-files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .game-title {
+    display: none;
+  }
+  .topbar {
+    gap: var(--sm);
+  }
+}
+@media (max-width: 600px) {
+  .sync {
+    display: none;
+  }
+  .topbar [data-act="library"] {
+    margin-left: auto;
+    border-left: none;
+    padding: var(--xs);
+  }
+  .topbar {
+    flex-wrap: wrap;
+    gap: var(--xs);
+  }
+  .brand {
+    font-size: var(--title);
+  }
+}
+@media (max-height: 650px) {
+  .step-bar {
+    position: static;
+  }
+  .steps button {
+    min-height: 54px;
+  }
+  .topbar {
+    padding-block: var(--xs);
+  }
+  .screen-overview {
+    padding-top: var(--lg);
+  }
+  .hero {
+    padding-block: var(--xxl);
+  }
+  .tool-menu > div {
+    max-height: 45dvh;
+  }
+}
+@media (max-height: 800px) {
+  .topbar {
+    padding-block: var(--sm);
+  }
+  .steps button {
+    min-height: 60px;
+  }
+  .build-context {
+    padding-top: var(--sm);
+  }
+  .canvas:not(.screen-overview) {
+    padding-top: var(--md);
+  }
+  .screen-discoveries .ref,
+  .screen-discoveries .guided-actions > div {
+    padding: var(--md) var(--lg);
+  }
+  .screen-discoveries .ref p,
+  .screen-discoveries .ref details {
+    margin-block: var(--sm);
+  }
+  .screen-discoveries .section-head {
+    margin-bottom: var(--md);
+  }
+}
+@media (max-height: 650px) {
+  .step-actions {
+    margin-top: var(--sm);
+    padding-top: var(--sm);
+  }
+  .goal-form .field,
+  .presets,
+  .goal-form > p:first-of-type {
+    margin-bottom: var(--md);
+  }
+}
